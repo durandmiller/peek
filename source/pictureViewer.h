@@ -11,9 +11,10 @@
 #include <ScrollBar.h>
 #include <Mime.h>
 
-#include "bitmapNode.h"
 #include "constants.h"
 #include "Setup.h"
+
+#include <be/translation/TranslationUtils.h>
 
 
 class PictureViewer : public BView {
@@ -22,7 +23,6 @@ class PictureViewer : public BView {
     PictureViewer(BRect, char*, Setup*);
 
     // Acceptable loading methods
-    void LoadList  ( BList *  );
     void LoadBitmap( BBitmap* );
     void LoadEntry ( BEntry*  );
 
@@ -33,29 +33,20 @@ class PictureViewer : public BView {
     // control methods
     void Refresh();
     void EmptyList();
-    void Select( BEntry* );
     void CropToSelection();
-
-    void Clicked( bitmapNode* );
+    void ClearClipping();
 
     // display controls
     void ResizeToImage();
   
   private:
-    int32 totalNodes;
-    // single mode stuff here
     BBitmap* thePic;
     entry_ref* theRef;
-
-
-    // controlling variables;
-    bitmapNode *current;
-
 
     // stuff
     void AdjustScrollBars();
 
-    void DrawSingleImage();
+    void DrawSingleImage( BView *);
     virtual void MessageReceived(BMessage* );
     virtual void Draw(BRect);
     virtual void DrawClipping();
@@ -76,14 +67,11 @@ class PictureViewer : public BView {
     virtual void MouseMoved( BPoint, uint32, const BMessage* );    
 
 
-
-
 //    Scrolling control
     bool mouseDown;
     bool clipping, busyClipping;
     BRect clippingRegion;
     BPoint oldMousePos;
-    int32 perRow;
 
     Setup *setup;
 };

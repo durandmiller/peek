@@ -6,7 +6,7 @@ About
 Documentation
 The html directory or the files are missing from your installation. Download the full installation for these files.
 Ok
-+Copyright (C) 2001 Durand Miller+Licensed under the GPL.++Bug reports, patches, fixes, suggestions and comments are very welcome.++peek@djm.co.za+http://www.djm.co.za/peek/
++Copyright (C) 2001 Durand Miller+See the license file for license details.++Bug reports, patches, fixes, suggestions and comments are very welcome.++peek@djm.co.za+http://www.djm.co.za/peek/
 Options
 Slide show
 Viewing modes
@@ -73,8 +73,8 @@ Sequence
 Save as
 Folder commands
 File list follows images
-You have asked to convert all the image files in this directory to a single format.  Peek can not undo this itself. You have undo it manually. Press OK to continue.
-Cancel
+Image scaled to window
+Allow a fullscreen startup if shutdown in fullscreen mode
 Remove any existing file extensions
 Append the correct file extension to new files
 File list

@@ -72,6 +72,8 @@ void AllesView::HandleSpacebar()  {
 //       Hooray.  double-click on picture. esc. keep going.
 
 void AllesView::HandleEscape()  {
+     if (modifiers() != 0) return;
+     
      WindowPeek* motherWindow = ((WindowPeek*)Window());
      
      if ( motherWindow->setup->Sliding() ) {
@@ -80,9 +82,9 @@ void AllesView::HandleEscape()  {
 //     else if ( motherWindow->setup->CompactMode() ) {
 //           motherWindow->SetCompactMode( false );
 //     }
-     else if ( motherWindow->setup->FullScreen() ) {
-           motherWindow->SetFullScreen( false );
-     }
+//     else if ( motherWindow->setup->FullScreen() ) {
+//           motherWindow->SetFullScreen( false );
+//     }
      else {
             motherWindow->PostMessage( B_QUIT_REQUESTED );
            }

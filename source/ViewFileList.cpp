@@ -7,7 +7,7 @@
 
 
 ViewFileList::ViewFileList( BRect R, char* name, Setup* s, Language* w) 
-:  BListView( R, name , B_MULTIPLE_SELECTION_LIST, B_FOLLOW_ALL_SIDES, B_FRAME_EVENTS | B_WILL_DRAW)
+:  BListView( R, name , B_SINGLE_SELECTION_LIST, B_FOLLOW_ALL_SIDES, B_FRAME_EVENTS | B_WILL_DRAW)
 {
   setup = s;
   words = w;

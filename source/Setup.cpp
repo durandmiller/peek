@@ -1,5 +1,7 @@
 #include "Setup.h"
 #include "constants.h"
+#include "ConfigureClass.h"
+#include <be/support/String.h>
 
 // copies & sets the default language filename into/from target.
 void Setup::DefaultLanguage(char* target) { strcpy(target,defaultLanguage); }
@@ -49,8 +51,8 @@ bool Setup::ImagesOnly() { return imagesOnly; }
 void Setup::SetImagesOnly(bool a) { imagesOnly = a; }
 
 // center load
-bool Setup::LoadIntoCenter() { return centerLoad; }
-void Setup::SetLoadIntoCenter(bool a) { centerLoad = a; }
+bool Setup::SlideLoadIntoCenter() { return slideCenterLoad; }
+void Setup::SetSlideLoadIntoCenter(bool a) { slideCenterLoad = a; }
 
 
 // window Frame
@@ -77,14 +79,6 @@ void  Setup::SetDragMode(bool a) { dragMode = a;}
 bool Setup::CompactMode() { return compactMode;}
 void  Setup::SetCompactMode(bool a) { compactMode = a;}
 
-// thumbnail Mode
-bool Setup::ThumbnailMode() { return thumbnailMode;}
-void  Setup::SetThumbnailMode(bool a) { thumbnailMode = a;}
-
-// thumbnail Mode
-int Setup::ThumbSize() { return thumbSize;}
-void  Setup::SetThumbSize(int n) { thumbSize = n;}
-
 // negotiation Message
 BMessage* Setup::NegotiationMessage() { return negotiationMessage;}
 void  Setup::SetNegotiationMessage(BMessage* n) { negotiationMessage = n;}
@@ -104,5 +98,89 @@ void Setup::SetWheelMouseAction(long a) { wheelMouseAction = a; }
 long Setup::DragAction() { return dragAction; }
 void Setup::SetDragAction(long a) { dragAction = a; }
 
+// fullscreen start
+bool Setup::AllowFullscreenStart() { return fullscreenStart; }
+void Setup::SetAllowFullscreenStart(bool a) { fullscreenStart = a; }
 
 
+
+
+/* 
+
+  THIS IS WHERE ARE ARE GOING TO SAVE OUR SETTINGS USING A SIMPLE
+  ConfigureClass (by me, hooray)
+
+*/
+
+void Setup::SaveSettings()
+{
+  ConfigureClass *myConfig = new ConfigureClass("Peek_settings");
+
+  myConfig->Set( "VERSION",  version);
+  myConfig->Set( "LANGUAGE",  defaultLanguage );
+  myConfig->Set( "FOLLOW_FILE", followFile );
+  myConfig->Set( "IMAGES_ONLY", imagesOnly );
+  myConfig->Set( "SLIDESHOW_DELAY", (int32)slideshowDelay );
+  myConfig->Set( "LEFT_MOUSE", leftMouseAction );
+  myConfig->Set( "RIGHT_MOUSE", rightMouseAction );
+  myConfig->Set( "MIDDLE_MOUSE", middleMouseAction );
+  myConfig->Set( "WHEEL_MOUSE", wheelMouseAction );
+  myConfig->Set( "DRAG_ACTION",  dragAction );
+  myConfig->Set( "DRAG_MODE",  dragMode );
+  myConfig->Set( "COMPACT_MODE",  compactMode );
+
+  myConfig->Set( "VIEWING_MODE", viewingMode );
+  myConfig->Set( "SLIDESHOW_MODE",  slideshowMode );
+  myConfig->Set( "WINDOW_FRAME", windowFrame );
+  myConfig->Set( "FILELIST_RIGHT", (int32)fileListRight );
+
+  myConfig->Set( "RUN_NON_IMAGE_FILES", runNonImageFiles );
+  myConfig->Set( "SLIDE_CENTER_LOAD", slideCenterLoad );
+  myConfig->Set( "ALLOW_FULLSCREEN_START", fullscreenStart );
+  myConfig->Set( "FULLSCREEN", fullScreen );
+
+  delete myConfig;
+}
+
+int32 Setup::LoadSettings()
+{
+  ConfigureClass *myConfig = new ConfigureClass("Peek_settings");
+
+   if (myConfig->IsNew())
+   {
+    delete myConfig;
+    return B_ERROR; 
+   }
+
+   BString temp;
+   myConfig->ValueChar("VERSION",&temp);
+   this->SetVersion((char*)temp.String());
+   
+   myConfig->ValueChar("LANGUAGE",&temp);
+   this->SetDefaultLanguage((char*)temp.String() );
+
+   followFile = myConfig->ValueBool( "FOLLOW_FILE" );
+   imagesOnly = myConfig->ValueBool( "IMAGES_ONLY" );
+   slideshowDelay = myConfig->ValueInt32("SLIDESHOW_DELAY");
+
+   leftMouseAction = myConfig->ValueInt32("LEFT_MOUSE");
+   rightMouseAction = myConfig->ValueInt32("RIGHT_MOUSE");
+   middleMouseAction = myConfig->ValueInt32("MIDDLE_MOUSE");
+   wheelMouseAction = myConfig->ValueInt32("WHEEL_MOUSE");
+   dragAction = myConfig->ValueInt32("DRAG_ACTION");
+   dragMode = myConfig->ValueBool("DRAG_MODE");
+   viewingMode = myConfig->ValueInt32("VIEWING_MODE");
+   slideshowMode = myConfig->ValueInt32("SLIDESHOW_MODE");
+
+   windowFrame = myConfig->ValueBRect( "WINDOW_FRAME" );
+   fileListRight = myConfig->ValueInt32( "FILELIST_RIGHT" );
+
+   runNonImageFiles = myConfig->ValueBool( "RUN_NON_IMAGE_FILES" );
+   slideCenterLoad = myConfig->ValueBool( "SLIDE_CENTER_LOAD" );
+   compactMode = myConfig->ValueBool( "COMPACT_MODE" );
+   fullscreenStart = myConfig->ValueBool( "ALLOW_FULLSCREEN_START");
+   fullScreen = myConfig->ValueBool("FULLSCREEN");
+
+  delete myConfig;
+  return B_OK;
+}

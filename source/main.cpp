@@ -1,5 +1,7 @@
 #include "PeekApp.h"
 
+#include "ConfigureClass.h"
+
 int main(void) {
     new PeekApp();
     be_app->Run();

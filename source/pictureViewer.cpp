@@ -10,8 +10,7 @@
 PictureViewer::PictureViewer(BRect R, char* name, Setup* s)
 : BView( R, name, B_FOLLOW_ALL_SIDES, B_WILL_DRAW | B_FRAME_EVENTS )
 {
-  totalNodes = 0;
-  current = NULL;
+
   theRef = NULL;
   thePic = NULL;
   setup = s;
@@ -28,9 +27,10 @@ void PictureViewer::LoadEntry( BEntry* e ) {
    if ( e == NULL ) return;
    Window()->Lock();
    EmptyList();
+   theRef = new entry_ref;
    e->GetRef( theRef );
    thePic = BTranslationUtils::GetBitmap(theRef);
-   totalNodes = 1;
+
    if ( setup->ViewingMode() == PEEK_IMAGE_WINDOW_TO_IMAGE ) ResizeToImage();
    Window()->Unlock();
    Refresh();
@@ -45,98 +45,25 @@ void PictureViewer::LoadBitmap( BBitmap* b ) {
   if (b == NULL) return;
   Window()->Lock();
   EmptyList();
-  totalNodes = 1;
+
   thePic = b;
   if ( setup->ViewingMode() == PEEK_IMAGE_WINDOW_TO_IMAGE ) ResizeToImage();
   Window()->Unlock();
   Refresh();
 }
 
-// LoadList -- takes a BList and assumes that they are all BBitmaps.
-//             It then adds them all to the list.
-//             You can delete the BList when it returns BUT NOT the
-//             objects inside it!
-void PictureViewer::LoadList( BList *b ) {
-  if (b == NULL) return;
-  Window()->Lock();
-  int32 top = b->CountItems();
-  EmptyList();
-
-   // first check we're not handling just one file.
-   // If we are, we must handle it differently
-   if ( top == 1 ) {
-                       theRef = (entry_ref*)( b->ItemAt(0) );
-                       thePic = BTranslationUtils::GetBitmap(theRef);
-                       totalNodes = 1;
-                       if ( setup->ViewingMode() == PEEK_IMAGE_WINDOW_TO_IMAGE ) ResizeToImage();
-                       Window()->Unlock();
-                       Refresh();
-                       return;
-                   }
-
-  current = NULL;
-  int32 size = setup->ThumbSize();
-      perRow = (int32)(( Bounds().Width() - 40 ) / size);
-  int32 dx = size + 10;
-  int32 dy = size + 10;
-  int32 x = 20;
-  int32 y = 20;
-
-  int32 rowCount = 0;
-
-  BRect newRect;
-
-  for (int32 i = 0; i < top; i++) {
-           theRef = (entry_ref*) ( b->ItemAt(i) );
-           newRect.Set( x, y, x + size, y + size );
-           bitmapNode *temp = new bitmapNode( newRect, theRef, setup );
-           AddChild( temp );
-           totalNodes++;
-           x += dx;
-           rowCount ++;
-           if (rowCount >= perRow) {
-                                     y += dy;
-                                     x = 20;
-                                     rowCount = 0;
-                                  }
-  }
-
-  Window()->Unlock();
-  Refresh();
-}
-
-
 
 // Empty List -- gets rid of everything. You should not be afraid of this
 //               It's clean.
 void PictureViewer::EmptyList() {
-   if (totalNodes < 1) return;
+   if (thePic == NULL) return;
   clipping = false;
 
-   if (totalNodes == 1) {
         delete thePic;
         if (theRef != NULL) delete theRef;
         thePic = NULL;
         theRef = NULL;
-        totalNodes = 0;
         Refresh();
-        return;
-   }
-
-   totalNodes = 0;
-
-   int32 total = CountChildren();
- 
-   for (int32 i = 0; i < total; i++) {
-         bitmapNode *poorFellow = (bitmapNode*) ChildAt(0);
-         RemoveChild(  poorFellow  );
-         delete poorFellow;
-   }
-
-   theRef = NULL;
-   thePic = NULL;
-
-   Refresh();
 }
 
 
@@ -150,55 +77,24 @@ void PictureViewer::EmptyList() {
 // CurrentFile -- returns a BEntry. It's your BEntry. You MUST
 //                delete it when you need to.
 BEntry* PictureViewer::CurrentFile() {
-    if (totalNodes < 1) return NULL;
-    if (totalNodes == 1) {
-                           return ( (new BEntry( theRef, true)) );
-                         }
-    if (current == NULL) return NULL;
-    return current->GetEntry();
+    if (thePic == NULL) return NULL;
+    if (theRef == NULL) return NULL;
+    return ( (new BEntry( theRef, true)) );
 }
 
 
 // Bitmap -- This will return a BBitmap of the whole view
 //           NB: Only the currently selected BBitmap at the moment
 BBitmap* PictureViewer::Bitmap() {
-    if (totalNodes < 1) return NULL;
-    if (totalNodes == 1) {
-                           return ( thePic );
-                         }
-    if (current == NULL) return NULL;
-    return current->Pic();
+    return ( thePic );
 }
 
-
-// Select -- this will make the image in the thumbnails selected.
-//           Probably called from the ViewFile object when a file
-//           is selected in ThumbnailMode.
-//           YOU MUST DELETE the BENTRY you pass in.
-void PictureViewer::Select( BEntry* e ) {
-    if (totalNodes <= 1) return;
-    if (e == NULL) return;
-    
-    int32 top = CountChildren();
-    
-    for (int32 i = 0; i < top; i++ ) {
-          bitmapNode* toCheck = (bitmapNode*) ChildAt( i );
-          BEntry *gathered = toCheck->GetEntry();
-          if (*gathered == *e) {
-                                 delete gathered;
-                                 Clicked( toCheck );
-                                 return;
-                               }
-          delete gathered;
-    }
- 
-}
 
 // CropToSelection -- Just crops to the selection
 //
 //
 void PictureViewer::CropToSelection() {
-   if (totalNodes != 1) return;
+   if (thePic == NULL) return;
    if (clipping == false) return;
    LoadBitmap( GetClipping() );  
 }
@@ -211,7 +107,7 @@ void PictureViewer::CropToSelection() {
 
 
 void PictureViewer::DrawClipping() {
-      if ( totalNodes != 1) return;
+      if (thePic == NULL) return;
       if (clipping) {
   
         float left, top;
@@ -242,10 +138,10 @@ void PictureViewer::DrawClipping() {
 //                selection. You MUST delete it. It's not mine.
 //                Anything else, it returns NULL.
 BBitmap * PictureViewer::GetClipping() {
-        if (totalNodes != 1) return NULL;
+        if (thePic == NULL) return NULL;
         if (clipping == false) return NULL;
          
-        BBitmap *dragImage = new BBitmap(BRect(0,0,clippingRegion.Width(),clippingRegion.Height()), thePic-> ColorSpace(),true,false);
+        BBitmap *dragImage = new BBitmap(BRect(0,0,clippingRegion.Width(),clippingRegion.Height()), thePic->ColorSpace(),true,false);
 
         BView *tempView = new BView(dragImage->Bounds(),"yo",0,0);
            dragImage->AddChild(tempView);
@@ -266,8 +162,8 @@ BBitmap * PictureViewer::GetClipping() {
 //
 
 void PictureViewer::Draw( BRect R ) {
-  if (totalNodes == 0) return;
-  if (totalNodes == 1) DrawSingleImage();
+  if (thePic == NULL) return;
+  DrawSingleImage(this);
   Sync();
 }
 
@@ -276,7 +172,7 @@ void PictureViewer::Draw( BRect R ) {
 //                    and draws it
 //
 //
-void PictureViewer::DrawSingleImage() {
+void PictureViewer::DrawSingleImage( BView *target_view) {
    
    int32 mode = setup->ViewingMode();
    
@@ -285,22 +181,22 @@ void PictureViewer::DrawSingleImage() {
         (mode == PEEK_IMAGE_WINDOW_TO_IMAGE)
       ) 
    {
-      float x = Bounds().Width()  / 2;
-      float y = Bounds().Height() / 2;
+      float x = target_view->Bounds().Width()  / 2;
+      float y = target_view->Bounds().Height() / 2;
       x = x - thePic->Bounds().Width()/2;
       y = y - thePic->Bounds().Height()/2;
       if (x < 1) x = 1;
       if (y < 1) y = 1;
-      DrawBitmap( thePic , BPoint(x,y) );
+      target_view->DrawBitmap( thePic , BPoint(x,y) );
    }
    
    if (
         (mode == PEEK_IMAGE_TILE)
       )
    {
-      for (float i = 0; i < Bounds().Width(); i += thePic->Bounds().Width()) {
-       for (float j = 0; j < Bounds().Height(); j += thePic->Bounds().Height()) {
-           if (thePic != NULL) DrawBitmap( thePic, BPoint( i,j ) ); 
+      for (float i = 0; i < target_view->Bounds().Width(); i += thePic->Bounds().Width()) {
+       for (float j = 0; j < target_view->Bounds().Height(); j += thePic->Bounds().Height()) {
+           if (thePic != NULL) target_view->DrawBitmap( thePic, BPoint( i,j ) ); 
               else break;
         }
        if (thePic == NULL) break;
@@ -310,8 +206,40 @@ void PictureViewer::DrawSingleImage() {
    
    if ( (mode == PEEK_IMAGE_SCALE_TO_WINDOW ) )
    {
-      DrawBitmap( thePic, BRect( 1,1, Bounds().Width()-2, Bounds().Height()-2 ) );
+      target_view->DrawBitmap( thePic, BRect( 1,1, Bounds().Width()-2, Bounds().Height()-2 ) );
    }
+
+  if ( (mode == PEEK_IMAGE_SCALED_NICELY) )
+  {
+    float width  = target_view->Bounds().Width();
+    float height = target_view->Bounds().Height();
+
+    float  pic_width  = thePic->Bounds().Width();
+    float  pic_height = thePic->Bounds().Height();
+    
+    float ratio = 1;
+    
+    if ( (width - pic_width) < (height - pic_height) )
+    {
+       ratio = width / pic_width;
+    }
+    else 
+    {
+       ratio = height / pic_height;
+    }
+
+    BRect new_rect(0,0,pic_width * ratio, pic_height * ratio );
+    
+    float x = Bounds().Width() / 2 - new_rect.Width() / 2;
+    float y = Bounds().Height() / 2 - new_rect.Height() / 2;
+    
+    new_rect.left   += x;
+    new_rect.top    += y;
+    new_rect.right  += x;
+    new_rect.bottom += y;
+    
+    target_view->DrawBitmap( thePic, new_rect );
+  }
 
   DrawClipping();
   Sync();
@@ -322,34 +250,58 @@ void PictureViewer::DrawSingleImage() {
 //                   and no more. & only if the window isn't FullScreen
 void PictureViewer::ResizeToImage() {
    if (setup->FullScreen()) return;
-   if (totalNodes != 1) return;
+   if (thePic == NULL) return;
+  
+  // the window needs to be adjusted by byX and byY points
    float byX = Bounds().Width() - thePic->Bounds().Width() - 3;
    float byY = Bounds().Height() - thePic->Bounds().Height() - 3;
   
+  // Now we're going to make sure it's still on the screen.
+    // get the coordinates
    BScreen *theScreen = new BScreen();
+    float screen_right  = theScreen->Frame().Width();
+    float screen_bottom = theScreen->Frame().Height();
+   delete theScreen;
+
+  // determine where the new position should be
    float newX = Window()->Frame().right - byX;
    float newY = Window()->Frame().bottom - byY;
 
-   float maxX = theScreen->Frame().right;
-   float maxY = theScreen->Frame().bottom;
+  // is the new position greater than the screen width? hmm... fix if so
+   if (newX > screen_right)   byX = -(screen_right - Window()->Frame().right) + 5;
+   if (newY > screen_bottom)  byY = -(screen_bottom - Window()->Frame().bottom) + 5;
 
-   if (newX > maxX)  byX = - (maxX - Window()->Frame().right - 50);
-   if (newY > maxY)  byY = - (maxY - Window()->Frame().bottom - 50);
-   delete theScreen;
-
+  // finalize
    Window()->ResizeBy( - byX, - byY );
 }
 
 
+// This will just get rid of the clipping thingy
+//
+void PictureViewer::ClearClipping()
+{
+  int32 mode = setup->ViewingMode();
+    if (  (mode == PEEK_IMAGE_SCALED_NICELY)   ||
+          (mode == PEEK_IMAGE_SCALE_TO_WINDOW) ||
+          (mode == PEEK_IMAGE_SCALE_TO_WINDOW) ||
+          (mode == PEEK_IMAGE_TILE)
+       ) 
+    {
+      clipping = false;
+      busyClipping = false;
+    }
+}
+
 // Refresh --  Should anything change within the View, this is the method
 //             to call. it does everything you need to.
-
+//             It also handles the refreshing of only the refresh-needing parts
+//             so it does smooth scrolling, etc
 void PictureViewer::Refresh() {
 
   Window()->Lock();
   int32 mode = setup->ViewingMode();
 
-  if (  totalNodes == 1 && 
+  if (  thePic != NULL && 
         ( 
           mode == PEEK_IMAGE_NORMAL ||
           mode == PEEK_IMAGE_WINDOW_TO_IMAGE
@@ -365,15 +317,52 @@ void PictureViewer::Refresh() {
    viewRegion.Exclude(  BRect(pointx+1,pointy+1, pointx + thePic->Bounds().Width(), pointy + thePic->Bounds().Height()) );
    Invalidate(&viewRegion);
   }
+  
+  if ( (thePic != NULL) && (mode == PEEK_IMAGE_SCALED_NICELY) )
+  {
+    float width  = Bounds().Width();
+    float height = Bounds().Height();
+
+    float  pic_width  = thePic->Bounds().Width();
+    float  pic_height = thePic->Bounds().Height();
+    
+    float ratio = 1;
+    
+    if ( (width - pic_width) < (height - pic_height) )
+    {
+       ratio = width / pic_width;
+    }
+    else 
+    {
+       ratio = height / pic_height;
+    }
+
+    BRect new_rect(0,0,pic_width * ratio, pic_height * ratio );
+    
+    float x = Bounds().Width() / 2 - new_rect.Width() / 2;
+    float y = Bounds().Height() / 2 - new_rect.Height() / 2;
+    
+    new_rect.left   += x;
+    new_rect.top    += y;
+    new_rect.right  += x;
+    new_rect.bottom += y;
+    
+    BRegion viewRegion( Bounds() );
+    viewRegion.Exclude(  new_rect );
+    Invalidate(&viewRegion);
+  }
+  
+  
  
- if ( totalNodes == 1  )   {
-       DrawSingleImage();
-       AdjustScrollBars();
-       Window()->Unlock();
-       return;
+ if ( thePic != NULL  )   
+ {
+       DrawSingleImage(this);
+ }
+ else 
+ {
+  Invalidate();
  }
 
- Invalidate();
  AdjustScrollBars();
  Window()->Unlock();
 }
@@ -383,7 +372,9 @@ void PictureViewer::Refresh() {
 //
 
 void PictureViewer::AdjustScrollBars() {
-  if (totalNodes == 0) {
+  if ( (thePic == NULL) || (setup->ViewingMode() == PEEK_IMAGE_SCALE_TO_WINDOW) ||
+       (setup->ViewingMode() == PEEK_IMAGE_SCALED_NICELY)
+     ) {
                          ScrollBar( B_VERTICAL ) -> SetRange( 0, 0 );
                          ScrollBar( B_HORIZONTAL ) -> SetRange( 0, 0 );
                          return;
@@ -393,18 +384,12 @@ void PictureViewer::AdjustScrollBars() {
   float y = 0;
   
 
-  if (totalNodes > 1) {
-                        x = (perRow + 1) * (setup->ThumbSize() + 10) + 40;
-                        y = ChildAt( CountChildren() - 1 ) ->Frame().bottom + 10;
-                      }
-         else {
                 // we do a [if (thePic != NULL) ] because I can't handle the Multitasking
                 // aspect of the Slideshow. Sometimes the program gets here, from the
                 // top of the method and the picture has already been deleted. I've
                 // tried everything to synchronize it all. Maybe I've missed something.
                 if (thePic != NULL) x = thePic->Bounds().Width();
                 if (thePic != NULL) y = thePic->Bounds().Height();
-              }
   
   if ( Bounds().Width()  > x ) x = 0;
                           else x = x - Bounds().Width();
@@ -426,33 +411,14 @@ void PictureViewer::FrameResized( float x, float y ) {
   Refresh();
 }
 
-// Clicked -- my hook function sorta
-void PictureViewer::Clicked( bitmapNode* b) {
-       if (totalNodes <= 1) return;
-       if (b == NULL) return;
-       if (current != NULL) current->SetSelected(false);
-       b->SetSelected(true);
-       current = b;
-            // now select it in the file list IF we're in thumbnail mode
-       if (setup->ThumbnailMode()) {
-         BEntry *toSelect = current->GetEntry();
-         ((WindowPeek*)Window())->filePane->Select( toSelect );
-         delete toSelect;
-       }
-}
-
 void PictureViewer::MouseUp(BPoint a) {
   mouseDown = false;
-  if (current != NULL) { 
-          current->SetSelected(false);
-          current = NULL;
-  }
   if (clippingRegion.Width() < 10  && clippingRegion.Height() < 20) {
           DrawClipping();
           clipping = false;
   }
  if (busyClipping == true) 
-   if (totalNodes == 1)
+   if (thePic != NULL)
                            {
                              float distx = ( Bounds().Width() - thePic->Bounds().Width() ) / 2;
                              float disty = ( Bounds().Height() - thePic->Bounds().Height() ) / 2;
@@ -471,11 +437,6 @@ void PictureViewer::MouseDown(BPoint a) {
   oldMousePos = a;  
   SetMouseEventMask(1);
 
-  if (current != NULL) { 
-          current->SetSelected(false);
-          current = NULL;
-  }
-
 
   uint32 buttons;
   int32 action = 0;
@@ -487,15 +448,22 @@ void PictureViewer::MouseDown(BPoint a) {
   if ( buttons == B_TERTIARY_MOUSE_BUTTON )  action = setup->MiddleMouseAction();
 
   if (action == P_OPENNEW) {
-       if (totalNodes == 1) {
+       if (thePic != NULL) {
           if (theRef != NULL)  be_roster->Launch(theRef);
           mouseDown = false;
           return;
        }
   }
 
-  if (action == P_CLIPPING) {
-       if (totalNodes == 1) {
+  if (action == P_CLIPPING) 
+  {
+    if (  (setup->ViewingMode() == PEEK_IMAGE_SCALED_NICELY)   ||
+          (setup->ViewingMode() == PEEK_IMAGE_SCALE_TO_WINDOW) ||
+          (setup->ViewingMode() == PEEK_IMAGE_SCALE_TO_WINDOW)
+       ) return;
+       
+       if (thePic != NULL) 
+       {
           if (clipping) DrawClipping();
           busyClipping = true;
           clipping = true;
@@ -558,7 +526,7 @@ void PictureViewer::MouseMoved(BPoint a, uint32 m, const BMessage* msg) {
    }
 
    if ( action == P_DRAGGING ) 
-      if (totalNodes == 1) {
+      if (thePic != NULL) {
           BBitmap *dragImage;
           BMessage *msg;
           bool negotiated = setup->DragMode();
@@ -640,34 +608,20 @@ void PictureViewer::HandleMimeData(BMessage *e) {
     return;  
 }
 
-void PictureViewer::HandleSimpleData(BMessage *e) {
+void PictureViewer::HandleSimpleData(BMessage *e) 
+{
+    WindowPeek* motherWindow = ((WindowPeek*)Window());
                                            // CASE 1:  we have files
-     BList *b = new BList();
-     int32 nm = 0;
+   
      entry_ref *ref = new entry_ref;
-     while ( e->FindRef("refs",nm,ref) == B_OK ) {
+     if ( e->FindRef("refs",ref) == B_OK ) 
+     {
                 BEntry *file = new BEntry(ref, true);
-                if (((WindowPeek*)Window())->IsType( file, "image" )) 
-                                                b->AddItem(  (void*) ref );
+                if (motherWindow->IsType( file, "image" ))  motherWindow->LoadImage(file);
                 delete file;
-                ref = new entry_ref;
-                nm ++;
      }
      
-     if (nm == 1) {
-                    e->FindRef("refs",ref);
-                    BEntry *file = new BEntry(ref, true);
-                    if (file->IsDirectory())  ((WindowPeek*)Window())->FollowFile(file);
-                    delete file;
-                  }
-     delete ref;
-
-     if ( b->CountItems() > 0 ) {
-           ((WindowPeek*)Window())->LoadImages( b );
-           delete b;
-           return;
-     }
-     delete b;
+    delete ref;
 
 
     // CASE 2:   we don't have a file.

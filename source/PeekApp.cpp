@@ -6,34 +6,33 @@
 #include <List.h>
 #include <image.h>
 
-extern void KillPlugin(int32 i);
-
 
 PeekApp::PeekApp() : BApplication("application/x-vnd.Peek") {
   // set up the Setup object
   setup = new Setup();
-  if (LoadSetup()) SetDefaults();
-  setup->SetFullScreen( false );  // just incase the last person left in full screen mode.
-  setup->SetCompactMode( false ); // just in case too..
-  setup->SetSliding(false);       // and again.
-  setup->SetThumbnailMode(false); // <------------------ THIS SHOULD BE FIXED
-
-
-                                  // If the user doesn't want the old directory, fix it for her.
-  if (setup->RememberPath() == false) {
-       BPath homePath;
-       if (find_directory(B_USER_DIRECTORY,&homePath) == B_OK) setup->SetCurrentPath( homePath.Path() );
+  if (LoadSetup()) 
+  {
+   SetDefaults();
+   setup->SaveSettings();
   }
 
-  app_info appInfo;
-  be_app->GetAppInfo(&appInfo);
+  setup->SetSliding(false);       // We shouldn't start up sliding, so fix this just in case.
 
-  BPath *tempPath = new BPath(&appInfo.ref);
-  tempPath->GetParent(tempPath);
-  char runningPath[B_PATH_NAME_LENGTH];
-  strcpy(runningPath,tempPath->Path());
-  delete tempPath;
-  setup->SetRunningPath(runningPath);
+
+    // I removed the "Remember Path" option. it's silly. Now it starts up in the home directory
+  BPath homePath;
+  if (find_directory(B_USER_DIRECTORY,&homePath) == B_OK) setup->SetCurrentPath( homePath.Path() );
+
+   // Get the running path of Peek and store it in Setup
+    app_info appInfo;
+    be_app->GetAppInfo(&appInfo);
+
+    BPath *tempPath = new BPath(&appInfo.ref);
+    tempPath->GetParent(tempPath);
+    char runningPath[B_PATH_NAME_LENGTH];
+    strcpy(runningPath,tempPath->Path());
+    delete tempPath;
+    setup->SetRunningPath(runningPath);
   // setup is now updated with info
 
 
@@ -41,10 +40,8 @@ PeekApp::PeekApp() : BApplication("application/x-vnd.Peek") {
   words = new Language();
   LoadLanguage();
 
-  compactMode = false;
   mainWindow = new WindowPeek( setup->WindowFrame(), "Peek", setup, words);
 }
-
 
 
 void PeekApp::LoadLanguage() {
@@ -66,53 +63,41 @@ void PeekApp::LoadLanguage() {
 }
 
 
-void PeekApp::Quit() {
-  if (compactMode == false) SaveSetup();
+void PeekApp::Quit() 
+{
+  SaveSetup();
   BApplication::Quit();
 }
 
-void PeekApp::ReadyToRun() {
+void PeekApp::ReadyToRun() 
+{
    mainWindow->Show();
 }
 
-void PeekApp::RefsReceived(BMessage* e) {
+
+// RefsReceived -- This is called when files are dropped onto Peek or Peek
+//                 is loaded via a double-click on image files in Tracker
+//
+//                 If (IsLaunching() == true) then it's the double-click case.
+//                 We only accept 1 file via this method.
+void PeekApp::RefsReceived(BMessage* e) 
+{
   entry_ref file;
-  entry_ref *toAdd;;
+  if (e->FindRef("refs",&file) != B_OK) return;
 
-  int32 counter = 0;
-  compactMode = true;
-  BList *newList = new BList();
-  if (e->FindRef("refs",counter++,&file) == B_OK) {
-       BEntry *dada = new BEntry( &file, true );
-       if ( mainWindow->IsType(dada, "image") ) {
-             toAdd = new entry_ref;
-             *toAdd = file;
-             newList->AddItem(  (void*) toAdd );
-       }
-       delete dada;
-  }
+  if ( IsLaunching() )  mainWindow->MoveTo(10,50);
+  //SetCompactMode( true );
 
-  if (IsLaunching()) {
-         mainWindow->SetCompactMode( true );
-         setup->SetViewingMode( PEEK_IMAGE_WINDOW_TO_IMAGE );
-         setup->SetLoadIntoCenter(true);
-  }   
-
-  mainWindow->LoadImages( newList );
-
-  if (IsLaunching()) mainWindow->CenterWindow();
-  delete newList;
+  BEntry *dada = new BEntry( &file, true );
+  if ( mainWindow->IsType(dada, "image") )  mainWindow->LoadImage( dada );
+  delete dada;
 }
+
+
 
 void PeekApp::MessageReceived(BMessage* e) {
   switch (e->what) {
-    case DEATH:  {
-                    int32 image = e->FindInt32("image_id");
-                    KillPlugin(image);
-                    break;
-                 }
-    
-    case PEEK_SAVE_FILE:	{ mainWindow->PostMessage(e); 
+    case PEEK_SAVE_FILE:	{  mainWindow->PostMessage(e); 
                                break;
                              }
     case PEEK_LANGUAGE_CHANGE:  {
@@ -205,7 +190,10 @@ BMessage* PeekApp::SetupNegotiationMessage(int32 action) {
     return msg;
 }
 
-void PeekApp::SetDefaults() {
+// Everyone is going to start off with these setttings, hopefully.
+//
+void PeekApp::SetDefaults() 
+{
    setup->SetVersion(PeekVersion);
    setup->SetDefaultLanguage("english");
    setup->SetWindowFrame(BRect(10,50,610,450));   //  (0,0) -> (600,400) => each (200,400)
@@ -213,8 +201,8 @@ void PeekApp::SetDefaults() {
    setup->SetViewingMode(PEEK_IMAGE_NORMAL);
    setup->SetFollowFile(true);
    setup->SetImagesOnly(false);
-   setup->SetThumbSize(128);
-   setup->SetLoadIntoCenter(true);
+
+   setup->SetSlideLoadIntoCenter(true);
    setup->SetRunNonImageFiles(true);
    setup->SetFullScreen(false);
    setup->SetSliding(false);
@@ -230,60 +218,57 @@ void PeekApp::SetDefaults() {
    setup->SetCompactMode(false);
    setup->SetDragMode(true);
    setup->SetRememberPath(false);
+   setup->SetAllowFullscreenStart(false);
 
    BMessage *msg = SetupNegotiationMessage(0);
    setup->SetNegotiationMessage(msg);
 }
 
-void PeekApp::SaveSetup() {
-
- BPath *settingsPath = new BPath();
-
- if (find_directory(B_USER_SETTINGS_DIRECTORY,settingsPath) == B_OK) {
-   BDirectory *settingsDirectory = new BDirectory(settingsPath->Path());
-   BEntry  *settingsEntry = new BEntry();
-
-   if ( settingsDirectory->FindEntry("Peek_settings",settingsEntry) == B_NO_ERROR){
-      BFile *settingsFile = new BFile(settingsEntry,B_WRITE_ONLY);
-      settingsFile->Write(setup,sizeof(Setup));
-      delete settingsFile;
-   } else {
-      BFile *settingsFile = new BFile(); 
-      settingsDirectory->CreateFile("Peek_settings",settingsFile);
-      settingsFile->Write(setup,sizeof(Setup));
-      delete settingsFile;
-   };
-    
-   delete settingsEntry;
-   delete settingsDirectory;
- }
-
- delete settingsPath;
+void PeekApp::SaveSetup() 
+{
+  setup->SaveSettings();
 }
 
-bool PeekApp::LoadSetup() {
- BPath *settingsPath = new BPath();
- bool fail = false;
-
- if (find_directory(B_USER_SETTINGS_DIRECTORY,settingsPath) == B_OK) {
-   BDirectory *settingsDirectory = new BDirectory(settingsPath->Path());
-   BEntry *settingsEntry = new BEntry();
-
-   if ( settingsDirectory->FindEntry("Peek_settings",settingsEntry) == B_NO_ERROR){
-      BFile *settingsFile = new BFile(settingsEntry,B_READ_ONLY);
-      settingsFile->Read(setup,sizeof(Setup));
-      delete settingsFile;
-
-      char ver[10];
-      setup->Version(ver);
-
-      if (strcmp(ver,PeekVersion)!=0) fail = true;
-   }  else fail = true;
+bool PeekApp::LoadSetup() 
+{
+  // Make sure we're not running right after an older version and
+  // we have the old format hanging around.
+ 
+       BPath settings_path;
+       find_directory(B_USER_SETTINGS_DIRECTORY, &settings_path);
+       settings_path.Append("Peek_settings");
     
-   delete settingsEntry;
-   delete settingsDirectory;
- } else fail = true;
+       // Make sure it exists and then check validitiy
+       BFile *test_file  = new BFile( settings_path.Path() , B_READ_ONLY );
 
- delete settingsPath;
- return fail;
+       if ( test_file->InitCheck() == B_OK )
+       {    // ok, it exists. Must check for the first two chars to be 'VE' as in 'VERSION'
+          char k1 = ' ';
+          char k2 = ' ';
+          test_file->Read(&k1,1);
+          test_file->Read(&k2,1);
+          if ( (k1 != 'V') && (k2 != 'E') )
+          {
+            // Tell the user what we're going to do.
+             (new BAlert("new_version","An older version of Peek was installed at some time. I've found the settings file and I'm going to replace it with the newer version. If you want to go back to an older version of Peek, please delete the new settings file in your ~/config/settings directory.  You won't see this message again. :-)","okay"))->Go();
+        
+                   // ok, it's an old configuration
+             BEntry *old_settings_file = new BEntry( settings_path.Path() );
+             old_settings_file->Remove();    // remove it
+             delete old_settings_file;       // delete it.
+            return true;                     // return true so that defaults are set.
+          }
+       }
+
+      delete test_file;
+  
+
+  // Ok, it seems to be valid. Carry on.
+
+  if (setup->LoadSettings() != B_OK) 
+  {
+    SetDefaults();
+    setup->SaveSettings();
+  }
+  return false;
 }

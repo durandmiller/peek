@@ -1,14 +1,15 @@
 #ifndef CONSTANTS_H
 #define CONSTANTS_H
 
-#define PeekVersion "Peek 0.69"
+#define PeekVersion "Peek 0.72\0"
 
 #define PEEK_DOCUMENTATION					'html'
 #define PEEK_FILE_INVOKED					'FILI'
 #define PEEK_FILE_SELECTED					'HEYO'
 #define PEEK_DELETE_FILE					'DELE'
 #define PEEK_FILE_LIST_FOLLOW				'pkLF'
-#define DEATH								'dead'
+
+#define PEEK_ALLOW_FULLSCREEN_START 		'alfS'
 
 // slideshow modes	
 
@@ -21,10 +22,10 @@
 #define PEEK_IMAGE_SCALE_TO_WINDOW			'vm01'
 #define PEEK_IMAGE_WINDOW_TO_IMAGE			'vm02'
 #define PEEK_IMAGE_NORMAL					'vm03'
-#define PEEK_IMAGE_CROP_SELECTION			'PICS'
+#define PEEK_IMAGE_SCALED_NICELY			'vm04'
 
-// constants for BMessage menu stuff
-#define PEEK_TRIGGER_IMAGE_THUMBNAILS		'PTHU'
+#define PEEK_IMAGE_CROP_SELECTION			'PICS'
+//       ********
 
 #define PEEK_SCREEN_CAPTURE_WITHOUT			'PSCO'
 #define PEEK_SCREEN_CAPTURE_WITH			'PSCW'
@@ -76,11 +77,7 @@
 #define PEEK_EXEC_NON						'PEXE'
 #define PEEK_LOAD_INTO_CENTER				'PLIC'
 
-#define PEEK_THUMB_CHANGE					'PTTH'
-
 #define PEEK_SAVE_AS						'PSAV'
 #define PEEK_SAVE_FILE						'PSFI'
-
-#define PEEK_FILE_ADDON						'pfao'
 
 #endif

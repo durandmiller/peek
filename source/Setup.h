@@ -22,8 +22,7 @@ class Setup {
       bool FollowFile();
       bool RememberPath();
       bool ImagesOnly();
-      int ThumbSize();
-      bool LoadIntoCenter();
+      bool SlideLoadIntoCenter();
       bool FullScreen();
       bool RunNonImageFiles();
       bool Sliding();
@@ -34,6 +33,7 @@ class Setup {
       long WheelMouseAction();
       long DragAction();
       bool DragMode();
+      bool AllowFullscreenStart();
 
       void SetDefaultLanguage(char*);
       void SetRunningPath(char*);
@@ -47,11 +47,10 @@ class Setup {
       void SetFollowFile(bool);
       void SetRememberPath(bool);
       void SetImagesOnly(bool);
-      void SetThumbSize(int);
+
       void SetFullScreen(bool);
       void SetCompactMode(bool);
-      void SetThumbnailMode(bool);
-      void SetLoadIntoCenter(bool);
+      void SetSlideLoadIntoCenter(bool);
       void SetRunNonImageFiles(bool);
       void SetSliding(bool);
       void SetSlideshowDelay(unsigned long);
@@ -61,6 +60,11 @@ class Setup {
       void SetWheelMouseAction(long);
       void SetDragAction(long);
       void SetDragMode(bool);
+      void SetAllowFullscreenStart(bool);
+      // ***********
+      void SaveSettings();
+      int32 LoadSettings();
+      // ***********
       
    private:
       BMessage *negotiationMessage;
@@ -69,15 +73,15 @@ class Setup {
       char currentPath[B_PATH_NAME_LENGTH];
       char defaultLanguage[30];
       bool fullScreen, followFile, imagesOnly;
-      bool centerLoad, runNonImageFiles, sliding, dragMode, rememberPath;
-      bool compactMode, thumbnailMode;
+      bool slideCenterLoad, runNonImageFiles, sliding, dragMode, rememberPath;
+      bool compactMode;
       int32 viewingMode;
       int32 slideshowMode;
       unsigned long slideshowDelay;
-      int thumbSize;
       long leftMouseAction, rightMouseAction, middleMouseAction, wheelMouseAction;
       long dragAction;
       float fileListRight;
+      bool fullscreenStart;
       
       BRect windowFrame;
 };

@@ -35,12 +35,10 @@ class WindowPeek : public BWindow {
 
     void LoadImage(BEntry*);
     void LoadImage(BBitmap*);
-    void LoadImages(BList* l);
     
     void SetSliding( bool );   
     void SetFullScreen( bool ); 
     void SetCompactMode( bool );
-    void SetThumbnailView(bool ); 
     
     void ExecuteProgram(int32, bool);
     int32 TotalImageFiles();
@@ -55,10 +53,7 @@ class WindowPeek : public BWindow {
 
     void CenterWindow();
 
-    BMenuItem *thumbItem;
-
     virtual void MessageReceived(BMessage *);
-
 
     Setup *setup;
    private:
@@ -79,6 +74,8 @@ class WindowPeek : public BWindow {
 
     BEntry* GetDesktopBackground();
     void SetDesktopBackground(int32,bool);
+    
+    float menubar_height;
     
     AllesView *alles;
    

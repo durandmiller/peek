@@ -155,45 +155,23 @@ void ViewFile::threadCall(int32 num) {
    if (fileList->CurrentSelection() < 0) return;
    if (setup->Sliding()) return;
 
-   WindowPeek* motherWindow = ((WindowPeek*)Window());
 
-      // if we're in thumbnail mode, select the image we just selected from the list.
-      // IF it is a image, that is. ah.. the plot thickens.
-   if (setup->ThumbnailMode()) {
-                                 BEntry *toSelect = EntryAt( fileList->CurrentSelection() );
-                                 motherWindow->Lock();
-                                 motherWindow->imagePane->Select(toSelect);
-                                 motherWindow->Unlock();
-                                 return;
-                                }
-
-   BList *loadList = new BList();
    PListItem *sam;
 
-   
-   int32 cNum = 0;
-   int32 selected;
-   int32 found = 0;
-   char fileName[B_FILE_NAME_LENGTH];
-
-   while (  ( selected = fileList->CurrentSelection( cNum++ ) ) >= 0 ) {
-      sam = (PListItem*) fileList->ItemAt( selected );
-      entry_ref *refToAdd =  new entry_ref;
-      *refToAdd = sam->Ref();
+   sam = (PListItem*) fileList->ItemAt( fileList->CurrentSelection() );
+   entry_ref *refToAdd =  new entry_ref;
+   *refToAdd = sam->Ref();
       
-      // is it an image? if so, add it to the list.
-       BEntry *temp = new BEntry( refToAdd );
-       if  ( motherWindow->IsType(temp, "image") ==true ) {
-                                      loadList->AddItem(  ((void*)refToAdd) );
-                                      found ++;
-                                      if (found == 1) temp->GetName( fileName );
-                                   }
-       delete temp;
+   BEntry *temp = new BEntry( refToAdd );
+
+   WindowPeek* motherWindow = ((WindowPeek*)Window());
+
+   if (motherWindow->IsType(temp,"image"))
+   {
+           motherWindow->LoadImage(temp);
    }
 
-   if (found == 1 && cNum == 2) Window()->SetTitle( fileName );
-   if (found > 0) motherWindow->LoadImages( loadList );
-   delete loadList;
+   delete temp;
 }
 
 
@@ -209,25 +187,30 @@ void ViewFile::Slideshow() {
   if (setup->SlideshowMode() == PEEK_SLIDESHOW_ASCENDING) direction = -1;
 
   if (direction != 0)
-     if (SelectNextImage(direction) == false) {
+  {
+     if (SelectNextImage(direction) == false) 
+     {
           BMessage *msg = new BMessage(PEEK_TOGGLE_SLIDE_SHOW);
           be_app->PostMessage(msg, Window());
           delete msg;
-          Window()->Unlock();
-          return;
      }     
-  
-
-  if (setup->SlideshowMode() == PEEK_SLIDESHOW_RANDOM) {
-      int32 oldNum = fileList->CurrentSelection();
-      BEntry *toLoad = new BEntry();
-      do {
-        oldNum = (oldNum + rand() % fileList->CountItems()) % fileList->CountItems();
-        ((PListItem*) fileList->ItemAt(oldNum)) -> GetEntry(toLoad);
-      }  while ( (((WindowPeek*)Window())->IsType(toLoad, "image") == false) );
-   fileList->Select( oldNum );
-   delete toLoad;
   }
+  else
+      {
+          int32 oldNum = fileList->CurrentSelection();
+          BEntry *toLoad = new BEntry();
+          do 
+          {
+            oldNum = (oldNum + rand() % fileList->CountItems()) % fileList->CountItems();
+            ((PListItem*) fileList->ItemAt(oldNum)) -> GetEntry(toLoad);
+          }  while ( (((WindowPeek*)Window())->IsType(toLoad, "image") == false) );
+          fileList->Select( oldNum );
+          delete toLoad;
+      }
+
+ WindowPeek* motherWindow = ((WindowPeek*)Window());
+ threadCall(0);
+ if (setup->SlideLoadIntoCenter()) motherWindow->CenterWindow();
 
  Window()->Unlock();
 }
@@ -301,7 +284,6 @@ int32 ViewFile::BuildListing() {
   totalImageFiles = 0;
 
   fileList->Hide();
-
   int32 counter = fileList->CountItems();
   for (int32 i=0; i < counter; i++) {
     PListItem *scaredOne = (PListItem*)fileList->RemoveItem( (int32) 0);
@@ -309,6 +291,7 @@ int32 ViewFile::BuildListing() {
   }
 
   fileList->Show();
+
 
   fileList->MakeEmpty();
 
@@ -343,7 +326,7 @@ int32 ViewFile::BuildListing() {
 
   // Handling thumbnail stuff here
     BList *theRefs = new BList();
-    bool thumbMode = setup->ThumbnailMode();
+    bool thumbMode = false;
   // finish thumbnail
 
   // Main listing loop!!  This needs to be as fast as possible!
@@ -376,7 +359,7 @@ int32 ViewFile::BuildListing() {
  
 
   fileList->AddList( newList );  // Add the list here
-  if ( thumbMode )  ((WindowPeek*)Window())->LoadImages( theRefs );
+
   delete theRefs;
   delete newList;
 

@@ -10,7 +10,7 @@ int32 selectionWait(void* data) {
   int32 veryOldNum = 0;
   while (1==1) {
     oldNum = parent->Selected();
-    snooze(600000);    
+    snooze(300000);    
     if (oldNum == parent->Selected() && oldNum != veryOldNum) {
      veryOldNum = oldNum;
      parent->threadCall(oldNum);

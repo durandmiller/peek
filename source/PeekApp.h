@@ -29,7 +29,6 @@ class PeekApp : public BApplication {
     WindowPeek *mainWindow;
     Setup *setup;
     Language *words;
-    bool compactMode;
 };
 
 
