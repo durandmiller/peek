@@ -11,7 +11,7 @@ void Setup::SetRunningPath(char* target) { strcpy(runningPath,target); }
 
 // copies & sets Peek's current directory into/from target.
 void Setup::CurrentPath(char* target) { strcpy(target,currentPath); }
-void Setup::SetCurrentPath(char* target) { strcpy(currentPath,target); }
+void Setup::SetCurrentPath(const char* target) { strcpy(currentPath,target); }
 
 
 // copies & sets Peek's version into/from target.
@@ -25,6 +25,10 @@ void Setup::SetFollowFile(bool a) { followFile = a; }
 // follow file
 bool Setup::FullScreen() { return fullScreen; }
 void Setup::SetFullScreen(bool a) { fullScreen = a; }
+
+// follow file
+bool Setup::RememberPath() { return rememberPath; }
+void Setup::SetRememberPath(bool a) { rememberPath = a; }
 
 // sliding
 bool Setup::Sliding() { return sliding; }
@@ -54,8 +58,8 @@ BRect Setup::WindowFrame() { return windowFrame;}
 void  Setup::SetWindowFrame(BRect R) { windowFrame = R;}
 
 // file Frame
-BRect Setup::FileFrame() { return fileFrame;}
-void  Setup::SetFileFrame(BRect R) { fileFrame = R;}
+float Setup::FileListRight() { return fileListRight;}
+void  Setup::SetFileListRight(float R) { fileListRight = R;}
 
 // viewing Mode
 int32 Setup::ViewingMode() { return viewingMode;}
@@ -69,6 +73,13 @@ void  Setup::SetSlideshowMode(int32 n) { slideshowMode = n;}
 bool Setup::DragMode() { return dragMode;}
 void  Setup::SetDragMode(bool a) { dragMode = a;}
 
+// thumbnail Mode
+bool Setup::CompactMode() { return compactMode;}
+void  Setup::SetCompactMode(bool a) { compactMode = a;}
+
+// thumbnail Mode
+bool Setup::ThumbnailMode() { return thumbnailMode;}
+void  Setup::SetThumbnailMode(bool a) { thumbnailMode = a;}
 
 // thumbnail Mode
 int Setup::ThumbSize() { return thumbSize;}
@@ -82,10 +93,12 @@ void  Setup::SetNegotiationMessage(BMessage* n) { negotiationMessage = n;}
 long Setup::RightMouseAction() { return rightMouseAction; }
 long Setup::MiddleMouseAction() { return middleMouseAction; }
 long Setup::LeftMouseAction() { return leftMouseAction; }
+long Setup::WheelMouseAction() { return wheelMouseAction; }
 
 void Setup::SetRightMouseAction(long a) { rightMouseAction = a; }
 void Setup::SetMiddleMouseAction(long a) { middleMouseAction = a; }
 void Setup::SetLeftMouseAction(long a) { leftMouseAction = a; }
+void Setup::SetWheelMouseAction(long a) { wheelMouseAction = a; }
 
 // dragging
 long Setup::DragAction() { return dragAction; }

@@ -3,11 +3,28 @@
 #include <Roster.h>
 #include <StorageKit.h>
 #include <Alert.h>
+#include <List.h>
+#include <image.h>
+
+extern void KillPlugin(int32 i);
+
 
 PeekApp::PeekApp() : BApplication("application/x-vnd.Peek") {
   // set up the Setup object
   setup = new Setup();
   if (LoadSetup()) SetDefaults();
+  setup->SetFullScreen( false );  // just incase the last person left in full screen mode.
+  setup->SetCompactMode( false ); // just in case too..
+  setup->SetSliding(false);       // and again.
+  setup->SetThumbnailMode(false); // <------------------ THIS SHOULD BE FIXED
+
+
+                                  // If the user doesn't want the old directory, fix it for her.
+  if (setup->RememberPath() == false) {
+       BPath homePath;
+       if (find_directory(B_USER_DIRECTORY,&homePath) == B_OK) setup->SetCurrentPath( homePath.Path() );
+  }
+
   app_info appInfo;
   be_app->GetAppInfo(&appInfo);
 
@@ -24,6 +41,7 @@ PeekApp::PeekApp() : BApplication("application/x-vnd.Peek") {
   words = new Language();
   LoadLanguage();
 
+  compactMode = false;
   mainWindow = new WindowPeek( setup->WindowFrame(), "Peek", setup, words);
 }
 
@@ -49,7 +67,7 @@ void PeekApp::LoadLanguage() {
 
 
 void PeekApp::Quit() {
-//  SaveSetup();
+  if (compactMode == false) SaveSetup();
   BApplication::Quit();
 }
 
@@ -59,21 +77,44 @@ void PeekApp::ReadyToRun() {
 
 void PeekApp::RefsReceived(BMessage* e) {
   entry_ref file;
+  entry_ref *toAdd;;
+
   int32 counter = 0;
+  compactMode = true;
+  BList *newList = new BList();
   if (e->FindRef("refs",counter++,&file) == B_OK) {
-       BEntry *eFile = new BEntry(&file);
-       if (IsLaunching()) setup->SetViewingMode(PEEK_IMAGE_WINDOW_TO_IMAGE);
-       mainWindow->LoadImage(eFile);
-       delete eFile;
-       if (IsLaunching()) {
-          mainWindow->SimpleMode();
-          if (setup->LoadIntoCenter()) mainWindow->CenterWindow();
-       }   
+       BEntry *dada = new BEntry( &file, true );
+       if ( mainWindow->IsType(dada, "image") ) {
+             toAdd = new entry_ref;
+             *toAdd = file;
+             newList->AddItem(  (void*) toAdd );
+       }
+       delete dada;
   }
+
+  if (IsLaunching()) {
+         mainWindow->SetCompactMode( true );
+         setup->SetViewingMode( PEEK_IMAGE_WINDOW_TO_IMAGE );
+         setup->SetLoadIntoCenter(true);
+  }   
+
+  mainWindow->LoadImages( newList );
+
+  if (IsLaunching()) mainWindow->CenterWindow();
+  delete newList;
 }
 
 void PeekApp::MessageReceived(BMessage* e) {
   switch (e->what) {
+    case DEATH:  {
+                    int32 image = e->FindInt32("image_id");
+                    KillPlugin(image);
+                    break;
+                 }
+    
+    case PEEK_SAVE_FILE:	{ mainWindow->PostMessage(e); 
+                               break;
+                             }
     case PEEK_LANGUAGE_CHANGE:  {
                                   mainWindow->Quit();
                                   char lang[B_FILE_NAME_LENGTH];
@@ -168,7 +209,7 @@ void PeekApp::SetDefaults() {
    setup->SetVersion(PeekVersion);
    setup->SetDefaultLanguage("english");
    setup->SetWindowFrame(BRect(10,50,610,450));   //  (0,0) -> (600,400) => each (200,400)
-   setup->SetFileFrame(BRect(0,0,200,400));
+   setup->SetFileListRight( 200 );
    setup->SetViewingMode(PEEK_IMAGE_NORMAL);
    setup->SetFollowFile(true);
    setup->SetImagesOnly(false);
@@ -183,20 +224,18 @@ void PeekApp::SetDefaults() {
    setup->SetRightMouseAction(P_DRAGGING);
    setup->SetMiddleMouseAction(P_HIDEFILES);
    setup->SetLeftMouseAction(P_SCROLLING);
+   setup->SetWheelMouseAction(P_WHEEL_SCROLL_LIST);
    
-   setup->SetDragAction(B_COPY_TARGET);
+   setup->SetDragAction(0);
+   setup->SetCompactMode(false);
    setup->SetDragMode(true);
+   setup->SetRememberPath(false);
 
    BMessage *msg = SetupNegotiationMessage(0);
    setup->SetNegotiationMessage(msg);
 }
 
 void PeekApp::SaveSetup() {
- bool k = false;
- if (setup->FullScreen()) {
-    mainWindow->FullScreen();
-    k = true;
-  }  
 
  BPath *settingsPath = new BPath();
 
@@ -220,8 +259,6 @@ void PeekApp::SaveSetup() {
  }
 
  delete settingsPath;
- if (k) mainWindow->FullScreen();
- setup->SetFullScreen(false);
 }
 
 bool PeekApp::LoadSetup() {

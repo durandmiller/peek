@@ -17,7 +17,7 @@
 
 #include "PListItem.h"
 
-PListItem::PListItem(BEntry *e, char *name = NULL) : BListItem()
+PListItem::PListItem(BEntry *e, char *name) : BListItem()
 {
  theFile = NULL;
  theFile = new entry_ref;
@@ -28,16 +28,35 @@ PListItem::PListItem(BEntry *e, char *name = NULL) : BListItem()
     else isDirectory = false;
 }
 
+PListItem::PListItem(entry_ref e, bool isD, char *name) : BListItem()
+{
+ theFile = NULL;
+ theFile = new entry_ref;
+ *theFile = e;
+ if (name == NULL) strcpy( theName, e.name);
+  else strcpy(theName,name);  
+ isDirectory = isD;
+}
+
+
 PListItem::~PListItem() {
   if (theFile != NULL) delete theFile;
 }
 
 // GetEntry - requires that e declared before the method is entered!
+//            the BEntry is yours, so you delete it and stuff.
 int32 PListItem::GetEntry(BEntry *e) {
- if (theFile == NULL) return B_ERROR;
+ if (theFile == NULL) return -1;
  e->SetTo(theFile,true);
  return B_OK;
 }
+
+// Ref() -- returns the actual ref
+//          Don't delete it, dude.
+entry_ref PListItem::Ref() {
+  return *theFile;
+}
+
 
 
 void PListItem::DrawItem(BView *owner, BRect frame, bool complete) {

@@ -1,25 +1,25 @@
 File
-Find...
+Find
 Quit
 Help
 About
 Documentation
 The html directory or the files are missing from your installation. Download the full installation for these files.
 Ok
-+Copyright (C) 2001 Durand Miller+Licensed under the GPL.++Bug reports, patches, fixes, suggestions and comments are very welcome.++peek@djm.co.za+http://www.djm.co.za/
++Copyright (C) 2001 Durand Miller+Licensed under the GPL.++Bug reports, patches, fixes, suggestions and comments are very welcome.++peek@djm.co.za+http://www.djm.co.za/peek/
 Options
-Slide show...
-Viewing modes...
+Slide show
+Viewing modes
 Image
-Set as desktop...
-for the current desktop...
+Set as desktop
+for the current desktop
 Tiled
 Centered
 Scaled
 Manual Placement
-for all desktops...
+for all desktops
 Load desktop background
-Screen capture...
+Screen capture
 Without Peek
 With Peek
 Normal
@@ -39,10 +39,10 @@ View
 Fullscreen
 File list
 Slideshow
-Language...
-File List...
+Language
+File List
 List image files only
-Mouse Options...
+Mouse Options
 Mapping
 Left Button
 Right Button
@@ -54,8 +54,8 @@ Pop up menu
 Open picture in new window
 Switch to full screen
 Hide file list
-Delay...
-Simple dragging modes...
+Delay
+Simple dragging modes
 Copy
 Move
 Create link
@@ -69,4 +69,24 @@ Execute non-image files
 Load into screen center
 Miscellaneous
 Thumbnail size
-Sequence...
+Sequence
+Save as
+Folder commands
+File list follows images
+You have asked to convert all the image files in this directory to a single format.  Peek can not undo this itself. You have undo it manually. Press OK to continue.
+Cancel
+Remove any existing file extensions
+Append the correct file extension to new files
+File list
+Add all
+Add
+Remove all
+Remove
+Play
+Crop selection
+Wheel
+Scroll through list
+Scroll image
+Thumbnails as icons
+Return to default icons
+Return to last directory used when started

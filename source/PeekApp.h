@@ -7,6 +7,7 @@
 #include "constants.h"
 #include <string.h>
 #include <Entry.h>
+#include <TranslatorRoster.h>
 
 class PeekApp : public BApplication {
 
@@ -28,6 +29,7 @@ class PeekApp : public BApplication {
     WindowPeek *mainWindow;
     Setup *setup;
     Language *words;
+    bool compactMode;
 };
 
 

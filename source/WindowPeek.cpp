@@ -3,49 +3,57 @@
 #include <NodeMonitor.h>
 
 
-// ------ HELPER FUNCTIONS BECAUSE I AM LAZY
+extern BMenuItem* menuMaker(char* label, BMessage* send,char trigger, bool marked);
+extern BMenuItem* slideshowHelper( char* label, int32 delay, Setup* setup );
+extern BMenuItem* mouseHelper( char* label, int32 button, int32 opp, Setup* setup );
+extern BMenuItem* thumbHelper( char* label, int32 size, Setup *setup);
+extern BMenu* PluginMenu(BString *path, BString *n, int32 what);
+extern void RunFilePlugin(BString *path, BList *n, char *f);
 
-BMenuItem* menuMaker(char* label, BMessage* send,char trigger, bool marked) {
-  BMenuItem *bob = new BMenuItem( label, send, trigger );
-  bob->SetMarked(marked);
-  return bob;
-}
 
-BMenuItem* slideshowHelper( char* label, int32 delay, Setup* setup ) {
-      BMessage *msg = new BMessage(PEEK_SLIDESHOW_DELAY);    msg->AddInt32("delay",delay);
-      BMenuItem *temp = new BMenuItem(label,msg   );
-      if (setup->SlideshowDelay() == (unsigned long)(delay * 1000000) ) temp->SetMarked(true);  
-     return temp;
-}
+// Save as Menu
 
-BMenuItem* mouseHelper( char* label, int32 button, int32 opp, Setup* setup ) {
-      BMessage *msg = new BMessage( PEEK_MOUSE_CHANGE );  
-      msg->AddInt32("button",button);  
-      msg->AddInt32("action",opp);
-      BMenuItem *temp = new BMenuItem(label,msg );
+BMenu* WindowPeek::SaveAsMenu( char* name, int32 msgnum) {
+    BMenu *tempItemB= new BMenu(name);
 
-      if (button == 0) if (setup->LeftMouseAction() == opp)   temp->SetMarked(true);
-      if (button == 1) if (setup->MiddleMouseAction() == opp) temp->SetMarked(true);
-      if (button == 2) if (setup->RightMouseAction() == opp)  temp->SetMarked(true);
+    translator_id *list;
+    int32 num;
+    BTranslatorRoster::Default()->GetAllTranslators(&list,&num);
+ 
+      for (int i=0; i < num; i++) {
+         int32 numOfTypes;
+         const translation_format *in_types,*out_types;            // WE'RE LOOKING FOR ALL TYPES THAT ACCEPT BBITMAPS AS INPUT
+         BTranslatorRoster::Default()->GetInputFormats(list[i],&in_types,&numOfTypes);
+         
+         for (int j = 0; j <numOfTypes; j++) {
+          if (in_types[j].type == B_TRANSLATOR_BITMAP) {
+             BTranslatorRoster::Default()->GetOutputFormats(list[i],&out_types,&numOfTypes);
+              for (int po = 0; po < numOfTypes; po ++) 
+                if (out_types[po].type != B_TRANSLATOR_BITMAP) {
+                   // Now we set up the internal messages
+                   BMessage *msg = new BMessage(msgnum);
+                   msg->AddInt32("translator_id",list[i]);
+                   msg->AddInt32("type_const",out_types[po].type);
+                   msg->AddString("type_name",out_types[po].name);
+                   msg->AddString("mime_type",out_types[po].MIME);
+                   tempItemB->AddItem(new BMenuItem(out_types[po].name,msg));
+                 }   
+              break;
+          }
+         }
+      }
 
-      return temp;
-}
+  return tempItemB;
 
-BMenuItem* thumbHelper( char* label, int32 size, Setup *setup) {
-       BMessage *msg = new BMessage(PEEK_THUMB_CHANGE); 
-       msg->AddInt32("size",size);
-       BMenuItem *temp = new BMenuItem( label , msg );
-       if (setup->ThumbSize() == size) temp->SetMarked(true);
-       return temp;
 }
 
 // ------ Constructor
 
 WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
-: BWindow(R,name,B_DOCUMENT_WINDOW,B_WILL_ACCEPT_FIRST_CLICK) {
+: BWindow(R,name,B_DOCUMENT_WINDOW,B_WILL_ACCEPT_FIRST_CLICK | B_ASYNCHRONOUS_CONTROLS) {
 
   setup = s;
-  words = w;  
+  words = w; 
 
   // ---- MENU BAR
   mainMenu = new BMenuBar(BRect(0,0,0,0), "menuBar");
@@ -54,9 +62,25 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
   tempMenu = new BMenu( words->Return(L_BMENU_FILE));
   
 //  UNDELETE THESE
-//  tempMenu->AddSeparatorItem();
-//  tempMenu->AddItem(  new BMenuItem( words->Return(L_BMENUITEM_FIND),  new BMessage(B_QUIT_REQUESTED) )  );
-//  tempMenu->AddSeparatorItem();
+    char hey[B_PATH_NAME_LENGTH];
+    setup->RunningPath( hey );
+
+    BString *p = new BString( hey );
+    *p += "/plugins/file";
+    BString *n = new BString( words->Return(L_BMENU_FOLDER_COMMANDS) );
+
+// plugin control stuff!!!!!!!
+    
+    tempMenu->AddItem(  PluginMenu(p,n, PEEK_FILE_ADDON)  );
+    delete p;
+    delete n;
+// --------------------------
+
+
+  tempMenu->AddSeparatorItem();
+
+  tempMenu->AddItem(  SaveAsMenu( words->Return(L_BMENUITEM_SAVE_AS), PEEK_SAVE_AS ) );
+  tempMenu->AddSeparatorItem();
   tempMenu->AddItem(  new BMenuItem( words->Return(L_BMENUITEM_TRASH),  new BMessage(PEEK_DELETE_FILE) , 'T' )  );
   tempMenu->AddSeparatorItem();
   tempMenu->AddItem(  new BMenuItem( words->Return(L_BMENUITEM_QUIT),  new BMessage(B_QUIT_REQUESTED) )  );
@@ -109,7 +133,7 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
       temp = new BMenuItem( words->Return(L_BMENUITEM_LOAD_INTO_CENTER),  				new BMessage(PEEK_LOAD_INTO_CENTER) ) ;
       if (setup->LoadIntoCenter()) temp->SetMarked(true);
        tMenu->AddItem( temp  );            
-       
+
      
    tempMenu->AddItem(tMenu);
 
@@ -155,6 +179,12 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
            cMenu->AddItem(  mouseHelper( words->Return(L_BMENUITEM_FULL_SCREEN),2, P_FULLSCREEN, setup)  );
            cMenu->AddItem(  mouseHelper( words->Return(L_BMENUITEM_HIDE_FILES), 2, P_HIDEFILES,  setup)  );                  
          bMenu->AddItem(cMenu);
+
+         cMenu = new BMenu ( words->Return(L_BMENUITEM_WHEEL_MOUSE) );
+           cMenu->AddItem(  new BMenuItem(words->Return(L_BMENUITEM_WHEEL_MOUSE_SCROLL_FILE),  new BMessage(P_WHEEL_SCROLL_LIST) ) );
+           cMenu->AddItem(  new BMenuItem(words->Return(L_BMENUITEM_WHEEL_MOUSE_SCROLL_IMAGE), new BMessage(P_WHEEL_SCROLL_IMAGE) ) );
+         bMenu->AddItem(cMenu);
+
 
 
       tMenu->AddItem(bMenu);
@@ -203,6 +233,12 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
          temp = new BMenuItem( words->Return(L_BMENUITEM_TOGGLE_IMAGES_ONLY),  				new BMessage(PEEK_TOGGLE_IMAGES_ONLY) );
          if (setup->ImagesOnly()) temp->SetMarked(true);
          bMenu->AddItem( temp );
+         temp = new BMenuItem( words->Return(L_BMENUITEM_REMEMBER_PATH),  				new BMessage(PEEK_FILE_LIST_MEMORY) );
+         if (setup->RememberPath()) temp->SetMarked(true);
+         bMenu->AddItem( temp );
+         temp = new BMenuItem( words->Return(L_BMENUITEM_FOLLOW_FILE),  				new BMessage(PEEK_FILE_LIST_FOLLOW) );
+         if (setup->FollowFile()) temp->SetMarked(true);
+         bMenu->AddItem( temp );
 
       tempMenu->AddItem( bMenu );
 
@@ -236,6 +272,11 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
   // Image Menu
 
   tempMenu = new BMenu( words->Return(L_BMENU_IMAGE) );
+
+      temp = new BMenuItem( words->Return(L_BMENUITEM_CROP_SELECTION),  new BMessage(PEEK_IMAGE_CROP_SELECTION), 'Y' );
+      tempMenu->AddItem(temp );
+ 
+      tempMenu->AddSeparatorItem();
  
       tMenu = new BMenu( words->Return(L_BMENUITEM_SET_DESKTOP) );
 
@@ -273,16 +314,16 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
 
    
 
-     temp = new BMenuItem( words->Return(L_BMENUITEM_NORMAL),  				new BMessage(PEEK_TRIGGER_IMAGE_NORMAL) ,'1');
+     temp = new BMenuItem( words->Return(L_BMENUITEM_NORMAL),  				new BMessage(PEEK_IMAGE_NORMAL) ,'1');
      if (setup->ViewingMode() == PEEK_IMAGE_NORMAL) temp->SetMarked(true);
      tMenu->AddItem( temp );
-     temp = new BMenuItem( words->Return(L_BMENUITEM_TILED),  				new BMessage(PEEK_TRIGGER_IMAGE_TILE) ,'2');
+     temp = new BMenuItem( words->Return(L_BMENUITEM_TILED),  				new BMessage(PEEK_IMAGE_TILE) ,'2');
      if (setup->ViewingMode() == PEEK_IMAGE_TILE) temp->SetMarked(true);
      tMenu->AddItem( temp );
-     temp = new BMenuItem( words->Return(L_BMENUITEM_STRETCHED_TO_WINDOW),  	new BMessage(PEEK_TRIGGER_IMAGE_SCALE) ,'3');
+     temp = new BMenuItem( words->Return(L_BMENUITEM_STRETCHED_TO_WINDOW),  	new BMessage(PEEK_IMAGE_SCALE_TO_WINDOW) ,'3');
      if (setup->ViewingMode() == PEEK_IMAGE_SCALE_TO_WINDOW) temp->SetMarked(true);     
      tMenu->AddItem( temp );
-     temp = new BMenuItem( words->Return(L_BMENUITEM_WINDOW_RESIZED),  		new BMessage(PEEK_TRIGGER_IMAGE_WINDOW) ,'4');
+     temp = new BMenuItem( words->Return(L_BMENUITEM_WINDOW_RESIZED),  		new BMessage(PEEK_IMAGE_WINDOW_TO_IMAGE) ,'4');
      if (setup->ViewingMode() == PEEK_IMAGE_WINDOW_TO_IMAGE) temp->SetMarked(true);          
      tMenu->AddItem( temp );
      tMenu->AddSeparatorItem();
@@ -297,7 +338,7 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
      if (setup->FullScreen()) temp->SetMarked(true);
      tempMenu->AddItem( temp );
      temp = new BMenuItem( words->Return(L_BMENUITEM_TOGGLE_FILE_LIST),  new BMessage(PEEK_TOGGLE_FILE_LIST) , 'H');
-     temp->SetMarked(true);
+     if (setup->CompactMode() == false) temp->SetMarked(true);
      tempMenu->AddItem( temp );
      temp = new BMenuItem( words->Return(L_BMENUITEM_TOGGLE_SLIDE_SHOW),  new BMessage(PEEK_TOGGLE_SLIDE_SHOW) , 'S');
      if (setup->Sliding()) temp->SetMarked(true);
@@ -317,136 +358,94 @@ WindowPeek::WindowPeek( BRect R, char* name , Setup* s, Language *w)
   // ---- END OF MENU BAR
 
 
-  if (setup->FileFrame().top == 0)  setup->SetFileFrame( BRect( setup->FileFrame().left, mainMenu->Bounds().Height() + 1,  setup->FileFrame().right, Bounds().bottom));
-  filePane = new ViewFile( BRect( setup->FileFrame().left,setup->FileFrame().top, setup->FileFrame().right, Bounds().bottom) , "fileFrame", "/boot/home" , setup, words);
+  float top = mainMenu->Bounds().Height() + 1;
+  float right = setup->FileListRight();
 
-  imagePane = new ViewImage( 
-                     BRect( setup->FileFrame().right + 12,setup->FileFrame().top,Bounds().right,Bounds().bottom),
-                     "imagePane",
-                     setup,
-                     words);
+  
+  BRect *newFrame = new BRect( 0, top, right, Bounds().Height());
+     filePane = new ViewFile( *newFrame , "fileFrame", "/boot/home" , setup, words);
+  newFrame->Set( right + 12, top, Bounds().Width() - B_V_SCROLL_BAR_WIDTH - 1, Bounds().Height() - B_H_SCROLL_BAR_HEIGHT - 1 );
+     imagePane = new PictureViewer( *newFrame,  "imagePane",  setup );
+  
                      
-  alles = new SplitPanel( Bounds(), "alles", filePane, imagePane, 
-                  BRect(setup->FileFrame().right+1, setup->FileFrame().top, setup->FileFrame().right + 11, Bounds().bottom)  , 
-                  SPLIT_VERTICAL);
+  alles = new AllesView( Bounds(), "alles" );
 
   alles->SetViewColor( mainMenu->ViewColor() );
-  AddChild( alles );
   filePane->SetViewColor( mainMenu->ViewColor() );
+  imagePane->EmptyList();
   setup->SetFullScreen(false);
+
+  alles->AddChild( new BScrollView("imagePaneScrollView", imagePane, B_FOLLOW_ALL_SIDES, B_FRAME_EVENTS, true, true, B_NO_BORDER) );
+  alles->AddChild( filePane  );
+
+  AddChild( alles );
+  alles->MakeFocus();
+  imagePane->Refresh();
 }
 
+// yuppidee doo daa
 bool WindowPeek::QuitRequested() {
   be_app->PostMessage(B_QUIT_REQUESTED);
   return true;
 }
 
+// -------------------------------------------------------------------------
+//                      Loading functions for images
+//       Use these to load images and nothing else. It makes it easier
+//       to update huge chunks of code. thanks...
+// -------------------------------------------------------------------------
+
+// LoadImage(BEntry*) -- Takes a BEntry and makes a BList out of it's entry_ref
+//                       and then sends it to LoadImages(BList);
+//                       You MUST delete the BEntry yourself!
 void WindowPeek::LoadImage(BEntry* e) {
+   entry_ref *sam = new entry_ref;
+   e->GetRef(sam);
+   BList *newList = new BList();
+   newList->AddItem( ((void*) sam) );
+   LoadImages( newList );
+   char fileName[B_FILE_NAME_LENGTH];
+   e->GetName(fileName);
+   SetTitle(fileName);
+   delete newList;
+   if (setup->FollowFile()) FollowFile(e);
+}
+
+// LoadImage(BBitmap*) -- Just sends it through to the PictureViewer right now.
+//                        Hm... You can NOT delete rhe BBitmap when the method returns.
+//                        Let's hope this works
+void WindowPeek::LoadImage(BBitmap* b) {
+   imagePane->LoadBitmap( b );
+   SetTitle("unsaved data");
+}
+
+
+
+// LoadImages(BList*) -- takes all the entry_refs inside the list and sends
+//                       them to the pictureViewer. You can NOT delete the
+//                       contents of the BList when it returns - just the
+//                       list itself.
+void WindowPeek::LoadImages(BList* l) { 
+   // just follow files
+     entry_ref *sam = (entry_ref*) l->ItemAt(0);
+     BEntry *sammy = new BEntry(sam);
+     if (setup->FollowFile()) FollowFile(sammy, false);   
+     delete sammy;
+   // end follow files.
+   imagePane->LoadList( l ); 
    Lock();
-   imagePane->LoadImage(e);
-   if (setup->LoadIntoCenter()) CenterWindow();
+   filePane->fileList->ScrollToSelection();
    Unlock();
-   UpdateIfNeeded();
+   if ( l->CountItems() > 1) SetTitle("Browsing");
+   l->MakeEmpty();
 }
 
 // --------------------------
 
-void WindowPeek::SimpleMode() {
-  if (alles == NULL) return;
-  Lock();
-
-  BEntry *file;
-  if (imagePane->GetEntry() != NULL) file = new BEntry(*imagePane->GetEntry());
-                               else  file = NULL;
-  alles->RemoveChild(filePane);
-  RemoveChild(alles);
-  delete alles;
-  alles = NULL;
-
-  imagePane = new ViewImage( BRect(0, mainMenu->Bounds().Height()+1, Bounds().Width(), Bounds().bottom),
-                     "imagePane",
-                     setup,
-                     words);
-
-  filePane->Hide();
-  AddChild(imagePane);
-  AddChild(filePane);
-  if (file != NULL) {
-        imagePane->LoadImage(file);
-        delete file;
-  }
-
-  Unlock();  
-}
-
-void WindowPeek::FileMode() {
-  if (alles != NULL) return;
-  Lock();
-
-  BEntry *file;
-  if (imagePane->GetEntry() != NULL) file = new BEntry(*imagePane->GetEntry());
-                               else  file = NULL;
-  RemoveChild(filePane);
-  RemoveChild(imagePane);
-  delete imagePane;
-  
-  filePane->Show();
-
-  imagePane = new ViewImage( 
-                     BRect( setup->FileFrame().right + 12,setup->FileFrame().top,Bounds().right,Bounds().bottom),
-                     "imagePane",
-                     setup,
-                     words);
-                     
-  alles = new SplitPanel( Bounds(), "alles", filePane, imagePane, 
-                  BRect(setup->FileFrame().right+1, setup->FileFrame().top, setup->FileFrame().right + 11, Bounds().bottom)  , 
-                  SPLIT_VERTICAL);
-
-  alles->SetViewColor( mainMenu->ViewColor() );
-  AddChild( alles );
-
-
-  if (file != NULL) {
-        imagePane->LoadImage(file);
-        delete file;
-  }
-
-  Unlock();
-}
-
-void WindowPeek::SwapModes() {
-  if (alles==NULL) FileMode();
-   else SimpleMode();
-}
-
-void WindowPeek::FullScreen() {
-  if (setup->FullScreen()) {
-      setup->SetFullScreen(false);
-      SetFlags(0);
-      MoveTo( setup->WindowFrame().left, setup->WindowFrame().top );
-      ResizeTo(setup->WindowFrame().Width(),setup->WindowFrame().Height());
-  } else {
-      setup->SetFullScreen(true);
-      SetFlags(B_NOT_RESIZABLE);
-      BScreen *screen = new BScreen();
-      MoveTo(0,0);
-      ResizeTo(screen->Frame().Width(),screen->Frame().Height());
-      delete screen;
-  }
-}
-
-// --------------------------
-
-bool WindowPeek::IsSimple() {
-  if (alles != NULL) return false;
-  return true;
-}
-
-// --------------------------
-
-void WindowPeek::FollowFile(BEntry* file) {
+void WindowPeek::FollowFile(BEntry* file, bool sel) {
   if (file == NULL) return;
-
+  if (setup->Sliding()) return;
+   
   BPath *bpath;
   
   if (file->IsDirectory()) {
@@ -459,18 +458,18 @@ void WindowPeek::FollowFile(BEntry* file) {
   }
 
   filePane->ChangeDirectory(bpath->Path());
-  filePane->Select(file);
+  if (sel) filePane->Select(file);
   delete bpath;
 }
 
 // CenterWindow
 
 void WindowPeek::CenterWindow() {
-   if (setup->Sliding() == false) return;
+   if (setup->Sliding()) return;
    if (setup->FullScreen()) return;
    BScreen *sam = new BScreen();
-   float left = sam->Frame().Width() / 2 - imagePane->Width()/2;
-   float top = sam->Frame().Height() / 2 - imagePane->Height()/2;
+   float left = sam->Frame().Width() / 2 - Frame().Width()/2;
+   float top = sam->Frame().Height() / 2 - Frame().Height()/2;
    if (top < 30) top = 30;
    if (left < 30) left = 30;
    MoveTo(left,top);
@@ -537,8 +536,7 @@ void WindowPeek::CaptureScreen(bool h) {
    UpdateIfNeeded();
    snooze(1000000);  // safety snooze to ensure the screen is all refreshed.  Perhaps is should be larger to account for slower systems?
    desk.GetBitmap(&screenDump);
-   imagePane->LoadImage(screenDump);  
-   delete screenDump;
+   LoadImage(screenDump);  
   if (!h) Show();
   Unlock();
 }
@@ -578,7 +576,7 @@ BEntry* WindowPeek::GetDesktopBackground() {
 #include <Roster.h>
 
 void WindowPeek::SetDesktopBackground(int32 mode,bool all) {
- BEntry *file = imagePane->GetEntry();  // NB!!!! DON"T DELETE file AGAIN. NOT OURS
+ BEntry *file = imagePane->CurrentFile();  // NB!!!! DON"T DELETE file AGAIN. NOT OURS
  if (file == NULL) return;
 
  BMessage msg,reply, wakeup;
@@ -664,22 +662,6 @@ void WindowPeek::SetDesktopBackground(int32 mode,bool all) {
 }
 
 
-void WindowPeek::ToggleThumbnailView() {
-  if (setup->ViewingMode() == PEEK_IMAGE_THUMBNAILS) {
-   setup->SetViewingMode(PEEK_IMAGE_NORMAL);
-   thumbItem->SetMarked(false);
-   imagePane->Clear();
-   imagePane->Refresh();
-   filePane->threadCall(filePane->Selected());  // 'cos it's basically the same as loading the image
-  }  else {
-   char path[B_PATH_NAME_LENGTH];
-   setup->CurrentPath(path);
-   imagePane->CreateThumbImage(path);
-   setup->SetViewingMode(PEEK_IMAGE_THUMBNAILS);   
-   thumbItem->SetMarked(true);
-  }
-}
-
 void WindowPeek::FrameMoved(BPoint a) {
   if (setup->FullScreen() == false) setup->SetWindowFrame( BRect(a.x, a.y, setup->WindowFrame().Width() + a.x, a.y + setup->WindowFrame().Height()));
 }
@@ -692,7 +674,7 @@ void WindowPeek::FrameResized(float x, float y) {
 #include <Alert.h>
 
 int32 WindowPeek::TotalImageFiles() {
-   return filePane->totalOfType("image");
+   return filePane->totalImages();
 }
 #include <stdio.h>
 
@@ -752,7 +734,7 @@ void WindowPeek::MakeDefault() {
 void WindowPeek::DeleteFile() {
   entry_ref doomedFile;
   
-  BEntry *doomed = imagePane->GetEntry();
+  BEntry *doomed = imagePane->CurrentFile();
   if (doomed == NULL) return;
 
   BPath *trashPath = new BPath(); 
@@ -761,53 +743,213 @@ void WindowPeek::DeleteFile() {
      BDirectory *trashDirectory = new BDirectory(trashPath->Path());
      doomed->MoveTo(trashDirectory);     
      delete trashDirectory;
-     imagePane->Clear();
-     imagePane->Refresh();
+     imagePane->EmptyList();
+     // imagePane->Refresh();
  }   
   
 // delete doomed      <- crashes Peek? yes. why? dunno
   delete trashPath;
 }
 
-void WindowPeek::HandleMouseWheel(int32 ychange) {
-  if (ychange == 0) return;
-  if (ychange > 0)
-     filePane->Select( filePane->Selected() + 1 );
-      else if (ychange < 0)
-        filePane->Select( filePane->Selected() - 1 );
-  filePane->fileList->ScrollToSelection();
+// FileSave saves the actual image in memory.
+void WindowPeek::FileSave(BMessage *msg) {
+  int32 tid, type;
+  translator_id trans_id;
+  void *sourceData;
+  const char *fileName;
+  const char *mime_type;
+
+  entry_ref *saveDirectory = new entry_ref;
+  msg->FindInt32("translator_id",&tid);
+  msg->FindInt32("type_const",&type);
+  msg->FindString("mime_type",&mime_type);
+  msg->FindPointer("bitmap_pointer", &sourceData);
+  msg->FindString("name",&fileName);
+  msg->FindRef("directory",saveDirectory);
+
+  BBitmap *thePic = (BBitmap*)sourceData;
+  trans_id = (translator_id)tid;
+  uint32 type_const = (uint32)type;
+
+  BBitmapStream *strm = new BBitmapStream(thePic);
+  BEntry target(saveDirectory,true);
+  target.GetRef(saveDirectory);
+ 
+  BDirectory *targetDir = new BDirectory(saveDirectory);
+  if (targetDir->InitCheck() == B_OK) {
+     BFile *targetFile = new BFile(targetDir,fileName, B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+     if (targetFile->InitCheck() == B_OK) {
+       BTranslatorRoster::Default()->Translate(trans_id,strm,NULL,targetFile,type_const);
+       BNodeInfo *ni = new BNodeInfo(targetFile);
+       ni->SetType(mime_type);
+       delete ni;
+       delete targetFile;
+         BEntry *newFile = new BEntry;      // fixes the not recognizing a save problem
+         if (targetDir->FindEntry(fileName,newFile) == B_OK) {
+           Lock();
+           LoadImage(newFile); 
+           Unlock();
+          } 
+         delete newFile;
+     }  
+  }
+  strm->DetachBitmap(&thePic);  
+
+  delete saveDirectory;
+  delete strm;
+  delete targetDir;
+  delete saveWindow;
 }
+
+
+void WindowPeek::SaveFile(BMessage *msg) {
+  if (imagePane->Bitmap()==NULL) return;
+  BMessage *msg2 = new BMessage(*msg);
+  msg2->what = PEEK_SAVE_FILE;
+  msg2->AddPointer("bitmap_pointer", imagePane->Bitmap());
+  saveWindow = new BFilePanel(B_SAVE_PANEL);
+  saveWindow->SetMessage(msg2);
+  saveWindow->Show();
+}  
+
+// SetSliding --  if value is true, is till turn on the slideshow
+//                        if false, it will turn it off...
+void WindowPeek::SetSliding( bool value ) {
+   if (setup->Sliding() == value) return;
+
+   if (value) {
+               if (filePane->TurnSlideshowOn() == B_OK)
+                     setup->SetSliding(true);
+              }
+   else {
+          if (filePane->TurnSlideshowOff() == B_OK)
+                  setup->SetSliding(false);
+        }                      
+}
+
+// SetFullScreen -- if true, it will go full screen
+//                  if false, it will go normal screen
+void WindowPeek::SetFullScreen( bool value ) {
+   if ( setup->FullScreen() == value ) return;
+
+   if (value == false )  {
+                          setup->SetFullScreen(false);
+                          SetFlags(0);
+                          MoveTo( setup->WindowFrame().left, setup->WindowFrame().top );
+                          ResizeTo(setup->WindowFrame().Width(),setup->WindowFrame().Height());
+                        }
+   else {
+           setup->SetFullScreen(true);
+           SetFlags(B_NOT_RESIZABLE);
+           BScreen *screen = new BScreen();
+           MoveTo(0,0);
+           ResizeTo(screen->Frame().Width(),screen->Frame().Height());
+           delete screen;
+        }
+   
+}
+
+// SetCompactMode -- if true, will hide the file list and extend the image view everywhere
+//                   if false, it does the opposite
+void WindowPeek::SetCompactMode( bool value ) {
+   if ( setup->CompactMode() == value ) return;
+   
+   if (value == true) {
+                        setup->SetCompactMode(true);
+                        filePane->Hide();
+                        imagePane->Parent()->MoveTo( -1 ,  imagePane->Parent()->Frame().top );
+                        imagePane->Parent()->ResizeTo( Bounds().Width() + 1, Bounds().Height() - imagePane->Parent()->Frame().top );
+                      }
+   else {
+           setup->SetCompactMode(false);
+           filePane->Show();
+           imagePane->Parent()->MoveTo( setup->FileListRight() + 12,  imagePane->Parent()->Frame().top );
+           imagePane->Parent()->ResizeTo( Bounds().Width() -  setup->FileListRight() - 12, Bounds().Height() - imagePane->Parent()->Frame().top );
+        }
+}
+    
+// SetThumbnailView -- if value is true, it updates the setup variable and then refreshes 
+//                     the screen by calling BuildListing();
+//
+void WindowPeek::SetThumbnailView(bool value) {
+      if (setup->ThumbnailMode() == value) return;
+      if (value) {
+             setup->SetThumbnailMode( true );
+             SetTitle("Browsing");
+      }
+      else {
+              setup->SetThumbnailMode( false );
+              SetTitle("Peek");
+              imagePane->EmptyList();
+           }
+      filePane->BuildListing();     
+}
+
+
+
+// DispatchMessage -- Slightly overided method to handle stuff-ola
+//
+//
+void WindowPeek::DispatchMessage(BMessage *e, BHandler *h) {
+  switch (e->what)  {
+     case B_KEY_UP:
+     case B_MOUSE_WHEEL_CHANGED:
+     
+                      alles->MessageReceived(e);
+                      return;
+     default: BWindow::DispatchMessage(e, h);
+  }
+}
+
+
 
 void WindowPeek::MessageReceived(BMessage* e) {
   switch (e->what) {
-    case B_MOUSE_WHEEL_CHANGED: HandleMouseWheel(e->FindFloat("be:wheel_delta_y")); break;
     case B_NODE_MONITOR: filePane->BuildListing(); break;
-    case PEEK_DIR_INVOKED: filePane->Notified(); break;
-    case PEEK_FILE_INVOKED: if (setup->RunNonImageFiles()) ExecuteProgram( filePane->Selected(), true ); break;
+    case P_WHEEL_SCROLL_IMAGE: setup->SetWheelMouseAction( P_WHEEL_SCROLL_IMAGE ); break;
+    case P_WHEEL_SCROLL_LIST:  setup->SetWheelMouseAction( P_WHEEL_SCROLL_LIST  ); break;
+    case PEEK_FILE_INVOKED: {   
+                               if (filePane->Selected() < 0) return;
+                               BEntry *sam = filePane->EntryAt( filePane->Selected() );
+                               if (sam->IsDirectory()) {
+                                       if (setup->Sliding()) SetSliding(! setup->Sliding() );
+                                       filePane->Notified();
+                                     } 
+                                 else 
+                                 if (setup->RunNonImageFiles()) ExecuteProgram( filePane->Selected(), true ); 
+                               delete sam;
+                               break;
+                             }  
     case PEEK_DELETE_FILE: DeleteFile(); break;
     case PEEK_FILE_SELECTED: {
-                                if (setup->Sliding()) {
-                                 BEntry *sam = filePane->EntryAt( filePane->Selected() );
-                                 LoadImage(sam);
-                                 delete sam;
-                                }
-                               break;
+                                if (filePane->Selected() < 0) break;
+                                   if (setup->Sliding()) {
+                                         BEntry *sam = filePane->EntryAt( filePane->Selected() );
+                                         if (IsType(sam,"image")) LoadImage(sam);
+                                         delete sam;
+                                   }
+                                   if (setup->ThumbnailMode()) {
+                                         BEntry *sam = filePane->EntryAt( filePane->Selected() );
+                                         if (IsType(sam,"image")) imagePane->Select(sam);
+                                         delete sam;
+                                   }
+                                 break;
                              }
-    case PEEK_SLIDESHOW_ASCENDING: { 
-                                      setup->SetSlideshowMode(PEEK_SLIDESHOW_ASCENDING); 
-                                      MenuTick( e, true , true);
-                                      break;
-                                    }  
-    case PEEK_SLIDESHOW_DESCENDING: { 
-                                      setup->SetSlideshowMode(PEEK_SLIDESHOW_DESCENDING); 
-                                      MenuTick( e, true , true);
-                                      break;
-                                     } 
-    case PEEK_SLIDESHOW_RANDOM:     {
-                                       setup->SetSlideshowMode(PEEK_SLIDESHOW_RANDOM); 
-                                       MenuTick( e, true , true);
-                                       break;
-                                    }   
+    case PEEK_SLIDESHOW_ASCENDING:  
+    case PEEK_SLIDESHOW_DESCENDING:
+    case PEEK_SLIDESHOW_RANDOM:
+                                    setup->SetSlideshowMode( e->what ); 
+                                    MenuTick( e, true , true);
+                                    break;
+    case PEEK_FILE_LIST_FOLLOW:     
+                                    setup->SetFollowFile( !setup->FollowFile() );
+                                    MenuTick(e,true,false);
+                                    break;
+    case PEEK_FILE_LIST_MEMORY:   
+                                    setup->SetRememberPath(  ! setup->RememberPath() ); 
+                                    MenuTick( e, true , false);                                    
+                                    break;
+                                  
     case PEEK_SLIDESHOW_DELAY: {
                                   int32 delay = e->FindInt32("delay");
                                   setup->SetSlideshowDelay(delay * 1000000);
@@ -817,8 +959,11 @@ void WindowPeek::MessageReceived(BMessage* e) {
 
 
     // desktop stuff
-    case PEEK_LOAD_DESKTOP:  {  BEntry *background = GetDesktopBackground();
-                                if (background != NULL) {imagePane->LoadImage(background); delete background;}
+    case PEEK_LOAD_DESKTOP:  {  
+                                BEntry *background = GetDesktopBackground();
+                                if (background != NULL) { 
+                                       LoadImage(background); 
+                                }
                                 break;
                              }  
     case PEEK_DESKTOP_TILE_ALL:    SetDesktopBackground(B_BACKGROUND_MODE_TILED, true); break;
@@ -832,34 +977,23 @@ void WindowPeek::MessageReceived(BMessage* e) {
     case PEEK_DESKTOP_MANUAL_ONE:  SetDesktopBackground(B_BACKGROUND_MODE_USE_ORIGIN, false); break;
 
     // viewing modes
-    case PEEK_TRIGGER_IMAGE_TILE:    {
-                                       setup->SetViewingMode(PEEK_IMAGE_TILE);  
-                                       imagePane->Refresh(); 
-                                       MenuTick( e, true , true);
-                                       break;
-                                      } 
-    case PEEK_TRIGGER_IMAGE_SCALE:   {
-                                       setup->SetViewingMode(PEEK_IMAGE_SCALE_TO_WINDOW); 
-                                       imagePane->Refresh(); 
-                                       MenuTick( e, true , true);
-                                       break;
-                                      } 
-    case PEEK_TRIGGER_IMAGE_WINDOW:  { 
-                                       setup->SetViewingMode(PEEK_IMAGE_WINDOW_TO_IMAGE); 
-                                       imagePane->ResizeToImage();  
-                                       imagePane->Refresh(); 
-                                       MenuTick( e, true , true);
-                                       break;
-                                      } 
-    case PEEK_TRIGGER_IMAGE_NORMAL:  { 
-                                       setup->SetViewingMode(PEEK_IMAGE_NORMAL);  
-                                       imagePane->Refresh(); 
-                                       MenuTick( e, true , true);
-                                       break;
-                                     }  
-        // thumbnail view
+
+    case PEEK_IMAGE_NORMAL:
+    case PEEK_IMAGE_WINDOW_TO_IMAGE:
+    case PEEK_IMAGE_SCALE_TO_WINDOW:
+    case PEEK_IMAGE_TILE:    {
+                               setup->SetViewingMode( e->what );  
+                               if (e->what == PEEK_IMAGE_WINDOW_TO_IMAGE)
+                                   if (setup->FullScreen() == false ) 
+                                             imagePane->ResizeToImage();
+                               imagePane->Refresh(); 
+                               MenuTick( e, true , true);
+                               break;
+                             } 
+
+    // thumbnail view
     case PEEK_TRIGGER_IMAGE_THUMBNAILS:  {  
-                                             ToggleThumbnailView(); 
+                                             SetThumbnailView( ! setup->ThumbnailMode() );
                                              break;
                                           }   
 
@@ -870,17 +1004,17 @@ void WindowPeek::MessageReceived(BMessage* e) {
 
      // other things
      case PEEK_TOGGLE_FILE_LIST:   {    
-                                        SwapModes(); 
-                                        MenuTick( e, (alles != NULL) , false);
+                                        SetCompactMode( ! setup->CompactMode() );
+                                        MenuTick( e, setup->CompactMode() , false);
                                         break;
                                     }    
      case PEEK_TOGGLE_FULL_SCREEN:   {   
-                                        FullScreen(); 
+                                        SetFullScreen( ! setup->FullScreen() );
                                         MenuTick( e, setup->FullScreen() , false);
                                         break; 
                                       }  
      case PEEK_TOGGLE_SLIDE_SHOW:	{
-                                       filePane->DoSlideshow(); 
+                                       SetSliding( ! setup->Sliding() ); 
                                        MenuTick( e, setup->Sliding() , false);
                                        break;
                                      }  
@@ -912,6 +1046,12 @@ void WindowPeek::MessageReceived(BMessage* e) {
                                 break;
     						}
     						
+    case PEEK_SAVE_AS:	{   SaveFile(e);
+							break;
+    					}
+    case PEEK_SAVE_FILE:	{   FileSave(e);
+     							break;
+           					}
     case PEEK_SAVE_OPTIONS:	{  ((PeekApp*)be_app)->SaveSetup(); break; }
     case PEEK_MAKE_DEFAULT: MakeDefault(); break;
     case PEEK_EXEC_NON:	{
@@ -925,14 +1065,23 @@ void WindowPeek::MessageReceived(BMessage* e) {
                           MenuTick( e, setup->LoadIntoCenter() , false);
 						  break;
     					}
-
+    case PEEK_IMAGE_CROP_SELECTION: {
+                          imagePane->CropToSelection();
+                        }
     case PEEK_THUMB_CHANGE: {
                            int32 size = e->FindInt32("size");
                            setup->SetThumbSize(size);
                            MenuTick( e, true , true);
                            break;
-                         }    
-    						
+                         } 
+    case PEEK_FILE_ADDON: {
+                             char pp[B_PATH_NAME_LENGTH];
+                             setup->CurrentPath(pp);
+                             BString *p = new BString(pp);
+                             stop_watching( be_app_messenger );
+                             RunFilePlugin( p, filePane->SelectedList() , (char*)e->FindString("file") );
+                             break;
+                          }
 
     case PEEK_LANGUAGE_CHANGE:
     case B_ABOUT_REQUESTED:    
@@ -941,6 +1090,9 @@ void WindowPeek::MessageReceived(BMessage* e) {
   }
 }
 
+// MenuTick -- basicall ticks the thingy in the menu
+//             if clean == true, the rest of the things in the menu list
+//             are set to !ticked.
 void WindowPeek::MenuTick( BMessage* e, bool tick, bool clean) {
                           void *bob = NULL;
                           e->FindPointer("source", &bob);

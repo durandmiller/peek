@@ -1,7 +1,8 @@
-#include "ViewImage.h"
+
 #include "WindowPeek.h"
 #include "PeekApp.h"
 #include <Roster.h>
+
 
 // PICVIEW ----------------------QUICK & DIRTY BUT HEY ---------------
 
@@ -41,13 +42,18 @@ PicView::PicView(BRect r, char* name, Setup* s, Language* w)
   clipArea = false;
 }
 
+
 void PicView::ImageLoaded(bool a, float x, float y) {  image = a; dx = x; dy = y;}
 void PicView::FileLoaded(bool a) { file = a; }
 void PicView::FileIs(BEntry *e) { fileIs = e; }
 
-void PicView::MessageReceived(BMessage *e) {  Parent()->MessageReceived(e);}
+void PicView::MessageReceived(BMessage *e) {  
+       BView::MessageReceived(e); 
+}
 
 void PicView::MouseDown(BPoint a) {
+
+  MakeFocus();
   
   uint32 button;
   BPoint dummy;
@@ -87,7 +93,7 @@ void PicView::MouseDown(BPoint a) {
   }
 
   if (action == P_FULLSCREEN) {
-      ((WindowPeek*)Window())->FullScreen();    
+      ((WindowPeek*)Window())->SetFullScreen( ! ((WindowPeek*)Window())->setup->FullScreen() );    
        return;
   }
   
@@ -103,13 +109,19 @@ void PicView::MouseDown(BPoint a) {
     BBitmap *dragImage;
     BMessage *msg;
     bool negotiated = setup->DragMode();
-      
+     
     // here comes the CTRL keyboard modifier
+ 
+    if ( (modifiers() & B_CONTROL_KEY) == B_CONTROL_KEY ) negotiated = ! negotiated;
+ 
+    //  
+ 
     if (negotiated) {
       setup->SetNegotiationMessage(   ((PeekApp*)be_app)->SetupNegotiationMessage(setup->DragAction())      );
       msg = new BMessage (*setup->NegotiationMessage());
       BMimeType k("image");          
       dragImage = new BBitmap(BRect(0,0,31,31),B_CMAP8);
+      msg->AddString("source","Peek");
       if (k.GetIcon(dragImage,B_LARGE_ICON) == B_OK) DragMessage(msg,dragImage, B_OP_ALPHA, BPoint(16,16));
       delete msg;
     } else if (file) {
@@ -122,6 +134,7 @@ void PicView::MouseDown(BPoint a) {
      
        BMimeType k("image");          
        dragImage = new BBitmap(BRect(0,0,31,31),B_CMAP8);
+       msg->AddString("source","Peek");
        if (k.GetIcon(dragImage,B_LARGE_ICON) == B_OK) DragMessage(msg,dragImage, B_OP_ALPHA, BPoint(16,16));
       delete msg;
     }  
@@ -130,7 +143,7 @@ void PicView::MouseDown(BPoint a) {
   }
   
   if (action == P_HIDEFILES) {
-      ((WindowPeek*)Window())->SwapModes();
+      ((WindowPeek*)Window())->SetCompactMode(  ((WindowPeek*)Window())->setup->CompactMode()   );
       return;
   }
   
@@ -231,8 +244,10 @@ ViewImage::~ViewImage() {
   Clear();
 }
 
-#include <Alert.h>
 
+
+// Clear -- deletes any files or images in memory and sets the corresponding
+//          values in PicView to whatever they need to be.
 void ViewImage::Clear() {
    if (image != NULL) delete image;
    if (file != NULL) delete file;
@@ -243,6 +258,9 @@ void ViewImage::Clear() {
    ((PicView*)picView)->clipArea = false;
 }
 
+// Refresh --  This invalidates around the image that has just been loaded, or moved, or
+//             whatever. It allows for smooth moving and redrawing.
+//             It's also responsible for calling AdjustScrollBars()
 void ViewImage::Refresh() {
 
   if (image != NULL && setup->ViewingMode() != PEEK_IMAGE_TILE && setup->ViewingMode() != PEEK_IMAGE_SCALE_TO_WINDOW) {
@@ -257,14 +275,12 @@ void ViewImage::Refresh() {
   }
   
   if (image == NULL) picView->Invalidate(Bounds());
-
-   AdjustScrollBars();    
-   Draw(Bounds());
+  AdjustScrollBars();    
 }
 
 
 void ViewImage::AdjustScrollBars() {
-  if (image == NULL || setup->ViewingMode() == PEEK_IMAGE_TILE) {
+  if (image == NULL || setup->ViewingMode() == PEEK_IMAGE_TILE || setup->ViewingMode() == PEEK_IMAGE_SCALE_TO_WINDOW) {
      picView->ScrollBar(B_VERTICAL)->SetRange(0,0);
      picView->ScrollBar(B_HORIZONTAL)->SetRange(0,0);
   } else {
@@ -277,10 +293,17 @@ void ViewImage::AdjustScrollBars() {
   }   
 }
 
+
+//  GetEntry -- returns the BEntry of the file loaded at the moment (or NULL) if the
+//              image has no file or is not loaded. 
+//              DO NOT DELETE. It does not belong to you.
 BEntry* ViewImage::GetEntry() {
   return file;
 }
 
+// LoadImage --  This loads the bitmap passed into memory. A new BBitmap is created.
+//               You can delete the BBitmap you passed it once this method is finished.
+//               And old images in memory are deleted.
 int32 ViewImage::LoadImage(BBitmap *picBitmap) {
   if (picBitmap == NULL) return B_ERROR;
   Clear();
@@ -288,22 +311,27 @@ int32 ViewImage::LoadImage(BBitmap *picBitmap) {
         ((WindowPeek*)Window())->ToggleThumbnailView();
   }   
 
-  Window()->Lock();
-
   image = new BBitmap(picBitmap);
+  if (image == NULL) {
+                       Window()->Unlock();
+                       return B_ERROR;
+                     }
   ((PicView*)picView)->ImageLoaded(true, image->Bounds().Width(), image->Bounds().Height());
 
   Window()->SetTitle("unsaved data");
   if (setup->ViewingMode() == PEEK_IMAGE_WINDOW_TO_IMAGE) ResizeToImage();
-  if (setup->LoadIntoCenter()) ((WindowPeek*)Window())->CenterWindow();
 
-  Window()->Unlock();
+  if ((setup->LoadIntoCenter()) && (setup->ViewingMode()==PEEK_IMAGE_WINDOW_TO_IMAGE )) 
+         ( (WindowPeek*)Window()  )->CenterWindow();
 
   Refresh();
   return B_OK;
 }
 
 
+// LoadImage -- this is the version which loads a BEntry
+//              The window must be locked before you call this. This does not handle that.
+//
 int32 ViewImage::LoadImage(BEntry *picFile) {
   if (picFile == NULL) return B_ERROR;
   Clear();
@@ -311,13 +339,12 @@ int32 ViewImage::LoadImage(BEntry *picFile) {
       ((WindowPeek*)Window())->ToggleThumbnailView();
     }  
  
-  Window()->Lock();
-
   file = new BEntry(*picFile);
 
   entry_ref tempRef;
   file->GetRef(&tempRef);
   image = BTranslationUtils::GetBitmap(&tempRef);
+  if (image == NULL) return B_ERROR;    
   ((PicView*)picView)->ImageLoaded(true, image->Bounds().Width(), image->Bounds().Height());
   ((PicView*)picView)->FileLoaded(true);
   ((PicView*)picView)->FileIs(file);
@@ -325,16 +352,27 @@ int32 ViewImage::LoadImage(BEntry *picFile) {
   char name[B_FILE_NAME_LENGTH];
   file->GetName(name);
   Window()->SetTitle(name);
-  if (setup->ViewingMode() == PEEK_IMAGE_WINDOW_TO_IMAGE) ResizeToImage();
-  if (setup->FollowFile()) ((WindowPeek*)Window())->FollowFile(file);
-  if (setup->LoadIntoCenter()) ((WindowPeek*)Window())->CenterWindow();  
 
-  Window()->Unlock();
+  // ----- center first and then resize. It looks better.
+  if ((setup->LoadIntoCenter()) && (setup->ViewingMode()==PEEK_IMAGE_WINDOW_TO_IMAGE )) 
+      (  (WindowPeek*)Window()  ) -> CenterWindow();
+
+  if (setup->ViewingMode() == PEEK_IMAGE_WINDOW_TO_IMAGE) ResizeToImage();
+  // end center stuff
 
   Refresh();
   return B_OK;
 }
 
+// CropToSelection -- just takes the selected area, if any, and makes it the
+//                    whole image
+
+void ViewImage::CropToSelection() {
+  if (image == NULL) return;
+  BBitmap *newImage = getClipping();
+  if (newImage == NULL) return;
+  LoadImage(newImage);
+}
 
 //  creating a thumbnail view
 
@@ -391,6 +429,26 @@ void ViewImage::CreateThumbImage(char* path) {
 
 // -------------
 
+// ScrollBy -- merely passes it all along to the picView so that it can handle it
+//             since it is the main star of the show.
+void ViewImage::ScrollBy(float x, float y) {
+    float hi,ha;
+    float vi,va;
+    float newx, newy;
+    picView->ScrollBar( B_HORIZONTAL )->GetRange( &hi, &ha );
+    picView->ScrollBar( B_VERTICAL   )->GetRange( &vi, &va );
+
+    newx =  picView->ScrollBar( B_HORIZONTAL )->Value() + x;
+    newy =  picView->ScrollBar( B_VERTICAL )->Value() + y;
+    
+    if (newx < hi) newx = hi;
+    if (newx > ha) newx = ha;
+    if (newy < vi) newy = vi;
+    if (newy > va) newy = va;
+
+    picView->ScrollTo(newx,newy);
+}
+
 
 void ViewImage::ResizeToImage() {
    if (setup->FullScreen()) return;
@@ -408,6 +466,8 @@ void ViewImage::ResizeToImage() {
 }
 
 
+// getClipping -- this will return the part of the image selected
+//                if there is a selection, otherwise NULL.
 BBitmap* ViewImage::getClipping() {
  if (((PicView*)picView)->clipArea == false) return NULL;
 
@@ -423,6 +483,12 @@ BBitmap* ViewImage::getClipping() {
     dragImage->RemoveChild(tempView);
     delete tempView;
  return dragImage;
+}
+
+// Bitmap will return a pointer to the current image in memory. Or null.
+BBitmap* ViewImage::Bitmap() {
+    if (image == NULL) return NULL;
+    return image;
 }
 
 void ViewImage::Draw(BRect R) {
@@ -606,14 +672,28 @@ void ViewImage::HandleSimpleData(BMessage *e) {
                                            // CASE 1:  we have a file
      entry_ref ref;
      if (e->FindRef("refs", &ref) == B_OK )  {
-       BEntry *file = new BEntry(&ref);
+       BEntry *file = new BEntry(&ref, true);
        if (file->IsDirectory()) ((WindowPeek*)Window())->FollowFile(file);
-                           else LoadImage(file);  // if it doesn't work, it might be a directory
+                           else {
+                                  LoadImage(file);  // if it doesn't work, it might be a directory
+                                  if (setup->FollowFile()) ((WindowPeek*)Window())->FollowFile(file);
+                                 } 
        delete file;
        return;
      }
 
            // CASE 2:   we don't have a file.
+
+      // make sure we're not wasting our time
+     if (  strcmp(e->FindString("source"),"Peek") == 0 ) {
+         BBitmap *sam  = getClipping();
+         if (sam == NULL) { 
+                            delete sam;    // we are, so we go away.
+                            return;
+                           }  
+         delete sam;
+     }    
+
      const char *m_type;
      int32 i = 0, action;
      while ( e->FindInt32("be:actions",i,&action) == B_OK && action != B_COPY_TARGET) i++;

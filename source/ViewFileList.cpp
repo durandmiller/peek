@@ -1,9 +1,13 @@
 #include "ViewFileList.h"
 #include <Application.h>
+#include <Alert.h>
+#include <string.h>
+#include "ViewFile.h"
+#include "WindowPeek.h"
 
 
 ViewFileList::ViewFileList( BRect R, char* name, Setup* s, Language* w) 
-:  BListView( R, name , B_SINGLE_SELECTION_LIST, B_FOLLOW_ALL_SIDES, B_FRAME_EVENTS | B_WILL_DRAW)
+:  BListView( R, name , B_MULTIPLE_SELECTION_LIST, B_FOLLOW_ALL_SIDES, B_FRAME_EVENTS | B_WILL_DRAW)
 {
   setup = s;
   words = w;
@@ -39,12 +43,10 @@ bool ViewFileList::InitiateDrag(BPoint a, int32 index, bool selected) {
   return true;
 }
 
-#include <Alert.h>
-#include <string.h>
-#include "ViewFile.h"
 
 void ViewFileList::MessageReceived(BMessage *e) {
   switch (e->what) {
+    case B_MOUSE_WHEEL_CHANGED: Window()->PostMessage(e); break;
     case B_SIMPLE_DATA:  {
              if (e->FindString("source") != NULL) 
                 if (strcmp(e->FindString("source"),"Peek")==0 ) break;
@@ -53,7 +55,9 @@ void ViewFileList::MessageReceived(BMessage *e) {
              entry_ref dropped;
              bool overwriteAll = false;
              BEntry *heyMan;
-             BDirectory *heyDude = new BDirectory( (((ViewFile*)(Parent()->Parent()->Parent())))->currentPath );
+             char path[B_PATH_NAME_LENGTH];
+             setup->CurrentPath(path);
+             BDirectory *heyDude = new BDirectory( path );
              int32 i = 0;
              while (e->FindRef("refs",i++,&dropped) == B_OK) {
 

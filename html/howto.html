@@ -1,0 +1,166 @@
+<html>
+<head>
+<title>Peek for BeOS</title>
+</head>
+
+<body text="black" link="darkblue" vlink="darkblue" alink="darkblue" bgcolor="white">
+
+<hr>
+<center>
+ <h1>How to...</h1>
+</center>
+<hr>
+<h3>Make your own Folder Command plugin</h3>
+<p>
+Plugins/Add-ons are quite new to me. I'll give you as much information as I have. I'm sure it's enough.<p>
+You must compile your plugin as a shared library, and place it in the plugins/file folder.<p>
+
+There are 3 functions that you need to export from your plugin.<p>
+---------------<br>
+long int init(int32 i, BString *path, BList *refList); <br>
+long int identify(BString *name, BString *category); <br>
+bool clean(); <br>
+
+<hr>
+<b>long int init(int32 i, BString *path, BList *refList);</b> <p>
+
+This is the function called when your plugin is first initialized/loaded/run.  It's important to note
+that the pointers (BList and BString) passed to your plugin are YOURS. You must delete them,
+the stuff inside them and so on when you are done with them.<p>
+
+<b>int32 i</b> - This is the image_id value. This is your plugin's image_id. Keep it somewhere. You will need
+to send it back to the be_app when you are finished so that you can be deleted. <p>
+
+<b>BString *path</b> - This will always have the path string (eg. /boot/home/website/images ) within
+it and will tell your plugin which directory you will be working on.  It's never NULL.<p>
+
+<b>BList* refList</b> - The file list in Peek is set as a B_MULTIPLE_SELECTION list so the user
+may select, perhaps, 6 or 7 or so images within the whole directory.  If refList is not NULL, then
+you will ONLY BE WORKING on the entry_ref ' s within the BList.  Oh, the BList* contains
+entry_ref items.  So the first entry_ref in the BList could be gained by typing:<p>
+
+entry_ref *firstRef = (entry_ref*) refList->ItemAt(0);<p>
+
+The BList may contain more than just image files.  You might have entry_ref's of directories, movies,
+html files, etc...  Be aware of this.<p>
+
+
+<hr>
+<b>long int identify(BString *name, BString *category);</b><p>
+
+OK,  this function shouldn't do anything besides identify itself to the called. So, Peek comes
+along, scans the plugins/file directory and asks your plugin to identify itself. You just need
+to return your plugin's name - eg. "SuperConverter" - and the category of plugin it is. Don't mind
+about the category.  It's not important for folder plugins at the moment.  You should return
+only "".  That means an empty string.  
+
+<p>
+<b>BString* name</b> - Set this string to the name of your plugin. This will be displayed in the
+Folder Command menu.<p>
+
+<b>BString *category</b> - For a file plugin, please set this to "" - an emptry string. I don't
+see any reason why there should be categories for folder plugins.  It's only here to provide
+support for any future image plugins which I plan to implement.
+<p>
+
+<hr>
+<b>bool clean();</b><p>
+Peek will call this function when it wants your plugin to quit!  It's this function's job to release
+any memory and delete whatever it made while it was running.  It must then return true, if it's
+ok to quit.  When this function returns, the add_on in memory (your plugin) will be deleted. If
+your plugin is still running and it's already been "cleaned", it will cause a segment violation and
+the whole of Peek will come crashing down.  If clean is called, your time is up. 
+
+
+<hr>
+<h3>Important</h3>
+
+So your plugin is finished running?  It wants to quit now?  Here's what you MUST do, please :
+
+<p>
+You need to create a BMessage and insert an int32 called "image_id" into it with the value
+you were passed when init was called.  The BMessage must have a what of 'dead'. Here is
+some sample code.
+<p>
+
+<PRE>
+         ...... did my thing ........
+         BMessage *msg = new BMessage('dead');
+         msg->AddInt32( "image_id", myImage );                // myImage is the stored value of int32 i from the init function.
+         be_app->PostMessage( msg );
+         delete msg;
+         .........  maybe some more things to do .............
+</PRE>
+
+<p>
+When the be_app (Peek) receives the 'dead' message, it will then call your clean() and then delete
+the add_on memory used up.  Your plugin will be finished.
+
+<p>
+<hr>
+<h2>A Sample Program - It does nothing.</h2>
+
+You can check out the "Convert" plugin which is supplied with Peek if you really want to see a working
+one, but it's messy and undocumented. 
+
+<p>
+<PRE>
+
+#include &lt String.h &gt
+#include &lt stdio.h &gt
+
+extern "C" long int init(int32 i, BString *path, BList *refList);
+extern "C" long int identify(BString *name, BString *category);
+extern "C" bool clean();
+
+#include &lt List.h &gt
+
+BString *ourPath;
+BList* ourList;
+int32  ourID;
+
+long int identify(BString* name, BString *category) {
+      name->SetTo("The Nothing Plugin");
+      category->SetTo("");
+      return 0;
+}
+
+long int init(int32 i, BString *path, BList *refList) {
+
+  ourPath = path;      // Store our values.  We must delete them later.
+  ourList = refList;
+  ourID = i;
+
+  if (refList != NULL)
+        printf(" The Nothing Plugin has been asked to work on a bunch of files \n");
+  else
+        printf(" The Nothing Plugin has been asked to work on a WHOLE directory \n");
+
+ printf("The directory is: "); 
+ printf( ourPath->String() );
+
+  // now we're done so we must tell Peek that we're done.
+
+   BMessage *msg = new BMessage('dead');
+   msg->AddInt32("image_id", ourID);
+   be_app->PostMessage( msg );
+   delete msg; 
+
+  // all set, now return.
+
+  return 0;
+}
+
+
+bool clean() {
+ delete ourPath;
+ if (ourList != NULL) delete ourList;
+ return true;
+}
+
+
+</PRE>
+
+
+</body>
+</html>

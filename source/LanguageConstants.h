@@ -3,7 +3,7 @@
 
 // Language Constants
 
-#define L_MAX_LINES				72
+#define L_MAX_LINES				92
                                      // max number + 1
 
 // How this is gonna work
@@ -114,5 +114,36 @@
 #define L_BMENUITEM_MISC				69
 #define L_BMENUITEM_THUMB_SIZE			70
 #define L_BMENUITEM_SEQUENCE			71
+
+#define L_BMENUITEM_SAVE_AS				72
+#define L_BMENU_FOLDER_COMMANDS			73
+
+#define L_BMENUITEM_FOLLOW_FILE			74
+//#define L_ALERT_CONFIRM_CONVERT 		75
+//#define L_CANCEL						76
+//#define L_REMOVE_EXTENSION				77
+//#define L_APPEND_EXTENSION				78
+
+//#define L_BMENUITEM_SLIDESHOW_FILE_LIST	79
+
+//#define L_BUTTON_ADD_ALL				80
+//#define L_BUTTON_ADD_ONE				81
+//#define L_BUTTON_REMOVE_ALL				82
+//#define L_BUTTON_REMOVE_ONE				83
+//#define L_BUTTON_PLAY					84
+
+#define L_BMENUITEM_CROP_SELECTION		85
+
+#define L_BMENUITEM_WHEEL_MOUSE			86
+#define L_BMENUITEM_WHEEL_MOUSE_SCROLL_FILE			87
+#define L_BMENUITEM_WHEEL_MOUSE_SCROLL_IMAGE		88
+
+//#define L_BMENUITEM_BATCH_ICON_ALL		89
+//#define L_BMENUITEM_BATCH_DEICON_ALL	90
+
+
+#define L_BMENUITEM_REMEMBER_PATH		91
+
+
 
 #endif
