@@ -1,94 +1,77 @@
-// constants.h
-//
-//
-//  This file contains all the constants used by the program, such
-//  as version info, messaging int32's... etc.
-//
+#ifndef CONSTANTS_H
+#define CONSTANTS_H
 
+#define PeekVersion "Peek 0.6"
 
-#ifndef _CONSTANTS_H
-#define _CONSTANTS_H
+#define PEEK_DOCUMENTATION					'html'
+#define PEEK_DIR_INVOKED					'DIRI'
+#define PEEK_FILE_INVOKED					'FILI'
+#define PEEK_FILE_SELECTED					'HEYO'
+#define PEEK_DELETE_FILE					'DELE'
 
-#define PeekVersion "Peek 0.5"
+// slideshow modes	
 
-// Internal messaging constants
-#define PEEK_FILE_SAVE	 	'SAVE'
-#define PEEK_SAVE_FILE		'SAFI'
-#define PEEK_FILE_DELETE 	'DELE'
-#define PEEK_LOAD		 	'LOAD'
-#define PEEK_QUIT		 	'QUIT'
-#define PEEK_INVOKE		 	'INVK'
-#define PEEK_FULL_SCREEN 	'FULL'
-#define PEEK_LIST_UP		'LSUP'
-#define PEEK_OPTIONS_WINDOW	'POPT'
-#define PEEK_OPTIONS_CLOSE	'POPC'
-#define PEEK_FILES_HIDE		'PFHI'
-#define PEEK_CLEAR			'PCLE'
+#define PEEK_SLIDESHOW_ASCENDING			'PSSA'
+#define PEEK_SLIDESHOW_DESCENDING			'PSSD'
+#define PEEK_SLIDESHOW_RANDOM				'PSSR'
 
-// Peek View Background Modes
-#define PEEK_NO_BACKGROUND		'PNBX'
-#define PEEK_DEFAULT_BACKGROUND		'PDBX'
-#define PEEK_CHOSEN_BACKGROUND		'PCBX'
-#define PEEK_REFRESH_BACKGROUND		'PRBX'
+// viewing types
+#define PEEK_IMAGE_TILE						0
+#define PEEK_IMAGE_SCALE_TO_WINDOW			1
+#define PEEK_IMAGE_WINDOW_TO_IMAGE			3
+#define PEEK_IMAGE_NORMAL					4
+#define PEEK_IMAGE_THUMBNAILS				5
 
-// clipboard options
-#define PEEK_CLIPBOARD_COPY	 'PCBC'
-#define PEEK_CLIPBOARD_PASTE 'PCBP'
+// constants for BMessage menu stuff
+#define PEEK_TRIGGER_IMAGE_TILE				'PTIT'
+#define PEEK_TRIGGER_IMAGE_SCALE			'PTIS'
+#define PEEK_TRIGGER_IMAGE_WINDOW			'PTIW'
+#define PEEK_TRIGGER_IMAGE_NORMAL			'PTIN'
+#define PEEK_TRIGGER_IMAGE_THUMBNAILS		'PTHU'
 
+#define PEEK_SCREEN_CAPTURE_WITHOUT			'PSCO'
+#define PEEK_SCREEN_CAPTURE_WITH			'PSCW'
+
+#define PEEK_TOGGLE_FULL_SCREEN				'TGFS'
+#define PEEK_TOGGLE_FILE_LIST				'TGFL'
+#define PEEK_TOGGLE_SLIDE_SHOW				'TGSS'
+#define PEEK_TOGGLE_IMAGES_ONLY				'PTIO'
 
 // desktop settings
-#define PEEK_DESKTOP_TILED		'PDTI'
-#define PEEK_DESKTOP_CENTERED	'PDCE'
-#define PEEK_DESKTOP_MANUAL		'PDMA'
-#define PEEK_DESKTOP_SCALED		'PDSC'
-#define PEEK_DESKTOP_LOAD		'PDLO'
-  // all info
-#define PEEK_ALL_DESKTOP_TILED		'PATI'
-#define PEEK_ALL_DESKTOP_CENTERED	'PACE'
-#define PEEK_ALL_DESKTOP_MANUAL		'PAMA'
-#define PEEK_ALL_DESKTOP_SCALED		'PASC'
-#define PEEK_ALL_DESKTOP_LOAD		'PALO'
+#define PEEK_LOAD_DESKTOP					'PLDS'
 
+#define PEEK_DESKTOP_TILE_ALL				'PDTA'
+#define PEEK_DESKTOP_CENTER_ALL				'PDCA'
+#define PEEK_DESKTOP_SCALE_ALL				'PDSA'
+#define PEEK_DESKTOP_MANUAL_ALL				'PDMA'
 
+#define PEEK_DESKTOP_TILE_ONE				'PDTO'
+#define PEEK_DESKTOP_CENTER_ONE				'PDCO'
+#define PEEK_DESKTOP_SCALE_ONE				'PDSO'
+#define PEEK_DESKTOP_MANUAL_ONE				'PDMO'
 
-// screen capture constants
-#define PEEK_CAPTURE_PEEK		'PCPE'
-#define PEEK_CAPTURE_NO_PEEK	'PCNP'
+#define PEEK_LANGUAGE_CHANGE				'LANG'
+#define PEEK_SLIDESHOW_DELAY				'PSLD'
+#define PEEK_MOUSE_CHANGE					'PMCC'
 
-// Image viewing constants
-#define PEEK_IMAGE_TILED 	'TILE'
-#define PEEK_IMAGE_NORMAL 	'NORM'
-#define PEEK_IMAGE_RESIZE 	'RESZ'
-#define PEEK_IMAGE_STRETCH 	'REST'
+// mouse mappings
 
-// Slideshow constants
-#define PEEK_SLIDE_RANDOM 	'SRND'
-#define PEEK_SLIDE_ASCEND 	'SASC'
-#define PEEK_SLIDE_DESCEND 	'SDES'
-#define PEEK_SLIDE_TOGGLE 	'STOG'
-#define PEEK_SLIDE_CHANGE	'SCHG'
+#define P_SCROLLING							'P_SC'
+#define P_DRAGGING							'P_DR'
+#define P_CLIPPING							'P_CL'
+#define P_POPUPMENU							'P_PO'
+#define P_OPENNEW							'P_OP'
+#define P_FULLSCREEN						'P_FS'
+#define P_HIDEFILES 						'P_HF'
 
-// Help constants
-#define PEEK_HELP_HELP  	'HHEL'
+#define PEEK_DRAG_MODE						'PDRA'
+#define PEEK_DRAG_SWITCH					'PDSW'
 
-// slideshow constants
-#define P_DESCEND 	0
-#define P_ASCEND 	1
-#define P_RANDOM 	2
+#define PEEK_MAKE_DEFAULT					'defa'
+#define PEEK_SAVE_OPTIONS					'psav'
+#define PEEK_EXEC_NON						'PEXE'
+#define PEEK_LOAD_INTO_CENTER				'PLIC'
 
-// window viewing modes
-#define P_WINDOW 3
-#define P_STRETCHED 2
-#define P_TILED 1
-#define P_NORMAL 0
-
-// mouse button constants
-#define P_CLIPPING 		'CLIP'
-#define P_DRAGGING 		'DRAG'
-#define P_SCROLLING 	'SCRO'
-#define P_MENU 			'MENU'
-
-// just for the dragging
-#define P_ICON			'PDIC'
+#define PEEK_THUMB_CHANGE					'PTTH'
 
 #endif

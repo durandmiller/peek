@@ -13,7 +13,6 @@ class PListItem : public BListItem
    ~PListItem();
    virtual void DrawItem(BView *, BRect, bool);
    int32 GetEntry(BEntry *);
-   int32 GetRef(entry_ref *);
   private:
    bool isDirectory;
    entry_ref *theFile;

@@ -32,19 +32,10 @@ PListItem::~PListItem() {
   if (theFile != NULL) delete theFile;
 }
 
-// GetEntry - requires that e be declared before the method is entered!
+// GetEntry - requires that e declared before the method is entered!
 int32 PListItem::GetEntry(BEntry *e) {
  if (theFile == NULL) return B_ERROR;
- BEntry *tempy = new BEntry(theFile);
- *e = *tempy;
- delete tempy;
- return B_OK;
-}
-
-// GetRef - requires that p be declared before the method is entered!
-int32 PListItem::GetRef(entry_ref *p) {
- if (theFile == NULL) return B_ERROR;
- *p = *theFile;
+ e->SetTo(theFile,true);
  return B_OK;
 }
 
