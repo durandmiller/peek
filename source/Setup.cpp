@@ -1,7 +1,7 @@
 #include "Setup.h"
 #include "constants.h"
 #include "ConfigureClass.h"
-#include <be/support/String.h>
+#include <support/String.h>
 
 // copies & sets the default language filename into/from target.
 void Setup::DefaultLanguage(char* target) { strcpy(target,defaultLanguage); }

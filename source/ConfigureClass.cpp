@@ -1,8 +1,8 @@
 #include "ConfigureClass.h"
-#include <be/storage/FindDirectory.h>
-#include <be/storage/Path.h>
-#include <be/storage/File.h>
-#include <be/storage/Entry.h>
+#include <storage/FindDirectory.h>
+#include <storage/Path.h>
+#include <storage/File.h>
+#include <storage/Entry.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>

@@ -2,9 +2,9 @@
 #include "PeekApp.h"
 #include <NodeMonitor.h>
 #include <Alert.h>
-#include <be/kernel/fs_info.h>
-#include <be/storage/Volume.h>
-#include <be/translation/TranslationUtils.h>
+#include <kernel/fs_info.h>
+#include <storage/Volume.h>
+#include <translation/TranslationUtils.h>
 
 extern BMenuItem* menuMaker(char* label, BMessage* send,char trigger, bool marked);
 extern BMenuItem* slideshowHelper( char* label, int32 delay, Setup* setup );
@@ -574,16 +574,19 @@ BEntry* WindowPeek::GetDesktopBackground() {
    attr_info d_info;
    if (desktopDirectory->GetAttrInfo(B_BACKGROUND_INFO,&d_info) == B_OK) {
 
-        char buffer[d_info.size];
+        char *buffer = new char[d_info.size];
         desktopDirectory->ReadAttr(B_BACKGROUND_INFO,d_info.type,0,buffer,d_info.size);
 
-        if (msg.Unflatten(buffer) == B_OK) {
+        if (msg.Unflatten(buffer) == B_OK) 
+        {
           long int workspaceNum = 0;     
            while ( (( msg.FindInt32(B_BACKGROUND_WORKSPACES,workspaceNum)) & Workspaces()) != Workspaces()  &&
                    ((uint32) msg.FindInt32(B_BACKGROUND_WORKSPACES,workspaceNum)) != 0
                    ) workspaceNum++;
             if ( (uint32)msg.FindInt32(B_BACKGROUND_WORKSPACES,workspaceNum) != 0) answer = new BEntry(msg.FindString(B_BACKGROUND_IMAGE,workspaceNum));
         }
+        
+        delete [] buffer;
    }
  } 
 
@@ -609,12 +612,12 @@ void WindowPeek::SetDesktopBackground(int32 mode,bool all) {
    attr_info d_info;                             
    if (desktopDirectory->GetAttrInfo(B_BACKGROUND_INFO,&d_info) == B_OK) {
        // gather our info together
-        char buffer[d_info.size];       
+        char *buffer = new char[d_info.size];       
         if (all == false) {
              desktopDirectory->ReadAttr(B_BACKGROUND_INFO,d_info.type,0,buffer,d_info.size);
              msg.Unflatten(buffer);
         }      
-
+        delete [] buffer;
 
        char fileName[B_FILE_NAME_LENGTH];
        BPath tempPath;
@@ -665,9 +668,10 @@ void WindowPeek::SetDesktopBackground(int32 mode,bool all) {
              msg.AddBool( B_BACKGROUND_ERASE_TEXT, true);
          }
 
-        char buffer2[msg.FlattenedSize()];
+        char *buffer2 = new char[msg.FlattenedSize()];
         msg.Flatten(buffer2, msg.FlattenedSize());
         desktopDirectory->WriteAttr(B_BACKGROUND_INFO,d_info.type,0,buffer2,msg.FlattenedSize());
+        delete [] buffer2;
     }
  }
 

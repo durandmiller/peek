@@ -1,7 +1,7 @@
 #ifndef CONSTANTS_H
 #define CONSTANTS_H
 
-#define PeekVersion "Peek 0.72\0"
+#define PeekVersion "Peek 0.73\0"
 
 #define PEEK_DOCUMENTATION					'html'
 #define PEEK_FILE_INVOKED					'FILI'

@@ -7,6 +7,7 @@ STILL TO DO:
 
 1.  Picture buttons.
 2.  Proper Slideshow list
+3.  Fix up the background image manipulation
 
 DONE:
 

@@ -14,7 +14,7 @@
 #include "constants.h"
 #include "Setup.h"
 
-#include <be/translation/TranslationUtils.h>
+#include <translation/TranslationUtils.h>
 
 
 class PictureViewer : public BView {
